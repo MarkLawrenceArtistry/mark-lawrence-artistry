@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import ImageUploader from '../../components/ImageUploader';
+import Pagination from '../../components/Pagination';
 
 const EMPTY_FORM = {
   id: null,
@@ -17,6 +18,9 @@ export default function AdminPortfolio() {
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
 
   const loadPortfolio = async () => {
     const { data } = await supabase
@@ -86,6 +90,10 @@ export default function AdminPortfolio() {
     await loadPortfolio();
   };
 
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = items.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   return (
     <div className="card">
       <div
@@ -113,7 +121,7 @@ export default function AdminPortfolio() {
           gap: '20px',
         }}
       >
-        {items.map((item) => (
+        {paginated.map((item) => (
           <div
             key={item.id}
             style={{
@@ -151,9 +159,19 @@ export default function AdminPortfolio() {
         ))}
       </div>
 
+      <Pagination
+        currentPage={safePage}
+        totalItems={items.length}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+        pageSizeOptions={[12, 24, 48]}
+      />
+
+      {/* Locked Modal */}
       {modalOpen && (
-        <div className="modal-overlay" onClick={() => setModalOpen(false)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay">
+          <div className="modal-box">
             <div className="modal-header">
               <h2 style={{ fontSize: '2rem', margin: 0 }}>
                 {form.id ? 'Edit Portfolio Design' : 'Upload Portfolio Design'}
@@ -168,6 +186,7 @@ export default function AdminPortfolio() {
                   fontSize: '1.4rem',
                   cursor: 'pointer',
                 }}
+                aria-label="Close modal"
               >
                 <i className="fa-solid fa-xmark"></i>
               </button>

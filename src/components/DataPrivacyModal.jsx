@@ -16,8 +16,8 @@ export default function DataPrivacyModal({
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay">
+      <div className="modal-box">
         <div className="modal-header">
           <div>
             <h2 style={{ fontSize: '2rem', margin: 0 }}>Data Privacy Policy</h2>

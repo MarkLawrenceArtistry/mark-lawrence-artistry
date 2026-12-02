@@ -198,7 +198,6 @@ export default function AdminDashboard() {
     );
   }
 
-  // Build monthly series for both charts
   const months = getRecentMonths(monthRange);
   const monthlyData = months.map((m) => {
     let paidRevenue = 0;
@@ -236,7 +235,6 @@ export default function AdminDashboard() {
     };
   });
 
-  // Chart 1 geometry: Dual-Line (Black = Paid Revenue, Red = Costs)
   const W = 640;
   const H = 250;
   const PAD = { top: 24, right: 24, bottom: 38, left: 60 };
@@ -260,19 +258,10 @@ export default function AdminDashboard() {
     .map((d, i) => `${getX(i)},${getYMoney(d.costTotal)}`)
     .join(' ');
 
-  // Chart 2 geometry: Monthly No. of Commissions
   const maxCount = Math.max(1, ...monthlyData.map((d) => d.totalOrders));
   const barSlotW = plotW / monthlyData.length;
   const barW = Math.min(36, barSlotW * 0.56);
   const getYCount = (val) => PAD.top + plotH - (val / maxCount) * plotH;
-
-  const statCardStyle = {
-    background: '#fff',
-    padding: '22px',
-    borderRadius: '12px',
-    boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
-    borderTop: '4px solid var(--accent-color)',
-  };
 
   const maxSellerQty = stats.bestSellers[0]?.qty || 1;
 
@@ -286,76 +275,66 @@ export default function AdminDashboard() {
           gap: '18px',
         }}
       >
-        <div
-          style={{
-            ...statCardStyle,
-            borderTopColor: stats.netMoney >= 0 ? '#16a34a' : '#dc2626',
-          }}
-        >
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>
-            TOTAL MONEY I HAVE (NET)
-          </div>
+        <div className="kpi-card kpi-card-net">
+          <div className="kpi-card-label">TOTAL MONEY I HAVE (NET)</div>
           <div
-            style={{
-              fontFamily: 'Zuume',
-              fontSize: '3rem',
-              color: stats.netMoney >= 0 ? '#16a34a' : '#dc2626',
-            }}
+            className="kpi-card-value"
+            style={{ fontFamily: 'Zuume', fontSize: '3rem' }}
           >
             {stats.netMoney < 0 ? '-' : ''}₱{Math.abs(stats.netMoney).toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+          <div className="kpi-card-sub">
             ₱{stats.totalSales.toLocaleString()} paid − ₱{stats.totalCosts.toLocaleString()} costs
           </div>
         </div>
 
-        <div style={{ ...statCardStyle, borderTopColor: '#1a1a1a' }}>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>COMMISSIONS THIS MONTH</div>
+        <div className="kpi-card">
+          <div className="kpi-card-label">COMMISSIONS THIS MONTH</div>
           <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: 'var(--dark-text)' }}>
             {stats.thisMonthCount}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+          <div className="kpi-card-sub">
             {stats.thisMonthPaidCount} paid (₱{stats.thisMonthPaidValue.toLocaleString()}) •{' '}
             {stats.thisMonthUnpaidCount} unpaid
           </div>
         </div>
 
-        <div style={{ ...statCardStyle, borderTopColor: '#16a34a' }}>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>TOTAL PAID SALES</div>
+        <div className="kpi-card">
+          <div className="kpi-card-label">TOTAL PAID SALES</div>
           <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#16a34a' }}>
             ₱{stats.totalSales.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+          <div className="kpi-card-sub">
             {stats.paidCount} paid commission(s)
           </div>
         </div>
 
-        <div style={{ ...statCardStyle, borderTopColor: '#dc2626' }}>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>TOTAL COSTS</div>
+        <div className="kpi-card">
+          <div className="kpi-card-label">TOTAL COSTS</div>
           <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#dc2626' }}>
             ₱{stats.totalCosts.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+          <div className="kpi-card-sub">
             {stats.costsCount} expense(s) • ₱{stats.thisMonthCosts.toLocaleString()} this month
           </div>
         </div>
 
-        <div style={{ ...statCardStyle, borderTopColor: '#d97706' }}>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>UNPAID / PENDING</div>
+        <div className="kpi-card">
+          <div className="kpi-card-label">UNPAID / PENDING</div>
           <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#d97706' }}>
             ₱{stats.unpaidValue.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+          <div className="kpi-card-sub">
             {stats.unpaidCount} awaiting GCash
           </div>
         </div>
 
-        <div style={statCardStyle}>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>PAGE VISITS</div>
+        <div className="kpi-card">
+          <div className="kpi-card-label">PAGE VISITS</div>
           <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: 'var(--accent-color)' }}>
             {stats.totalVisits.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+          <div className="kpi-card-sub">
             {stats.visitsToday} today • {stats.uniqueVisitors.toLocaleString()} unique
           </div>
         </div>
@@ -482,7 +461,6 @@ export default function AdminDashboard() {
                 );
               })}
 
-              {/* Hover guide line */}
               {hoveredRevIdx !== null && (
                 <line
                   x1={getX(hoveredRevIdx)}
@@ -494,7 +472,6 @@ export default function AdminDashboard() {
                 />
               )}
 
-              {/* Black Line: Paid Commissions */}
               <polyline
                 fill="none"
                 stroke="#1a1a1a"
@@ -504,7 +481,6 @@ export default function AdminDashboard() {
                 points={paidLinePoints}
               />
 
-              {/* Red Line: Costs */}
               <polyline
                 fill="none"
                 stroke="#ee3154"
@@ -514,7 +490,6 @@ export default function AdminDashboard() {
                 points={costLinePoints}
               />
 
-              {/* Data Points + Hover Hitboxes */}
               {monthlyData.map((d, i) => {
                 const cx = getX(i);
                 const cyPaid = getYMoney(d.paidRevenue);
@@ -577,11 +552,14 @@ export default function AdminDashboard() {
                   Costs (Red):{' '}
                   <strong>₱{monthlyData[hoveredRevIdx].costTotal.toLocaleString()}</strong>
                 </div>
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.2)', marginTop: '4px', paddingTop: '4px' }}>
-                  Net:{' '}
-                  <strong>
-                    ₱{monthlyData[hoveredRevIdx].net.toLocaleString()}
-                  </strong>
+                <div
+                  style={{
+                    borderTop: '1px solid rgba(255,255,255,0.2)',
+                    marginTop: '4px',
+                    paddingTop: '4px',
+                  }}
+                >
+                  Net: <strong>₱{monthlyData[hoveredRevIdx].net.toLocaleString()}</strong>
                 </div>
               </div>
             )}

@@ -7,8 +7,8 @@ export default function CommissionDetailModal({ commission, onClose, onOpenRecei
       : null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box wide" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay">
+      <div className="modal-box wide">
         <div className="modal-header">
           <div>
             <h2 style={{ fontSize: '2rem', margin: 0 }}>Commission Details</h2>
@@ -27,6 +27,7 @@ export default function CommissionDetailModal({ commission, onClose, onOpenRecei
               fontSize: '1.4rem',
               cursor: 'pointer',
             }}
+            aria-label="Close modal"
           >
             <i className="fa-solid fa-xmark"></i>
           </button>
@@ -123,7 +124,7 @@ export default function CommissionDetailModal({ commission, onClose, onOpenRecei
 
         <div
           className="modal-footer"
-          style={{ flexDirection: 'row', justifyContent: 'flex-end' }}
+          style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap' }}
         >
           <button
             type="button"

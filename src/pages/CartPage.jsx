@@ -22,7 +22,7 @@ export default function CartPage() {
     deadline: '',
     contactDetails: '',
     otherRequests: '',
-    });
+  });
   const [fbUrl, setFbUrl] = useState('https://facebook.com/profile.php?id=61593438616029');
 
   const [submitting, setSubmitting] = useState(false);
@@ -59,22 +59,22 @@ export default function CartPage() {
     }
 
     if (!clientName.trim() || !clientContact.trim() || !brief.title.trim() || !brief.deadline.trim()) {
-        Error('Please enter your name, contact number, design title, and preferred deadline.');
-        return;
+      setError('Please enter your name, contact number, design title, and preferred deadline.');
+      return;
     }
 
     const formattedDescription = [
-        'Design Brief Fill-up',
-        '',
-        `1. Title / Headline: ${brief.title.trim() || 'N/A'}`,
-        `2. Hero / Main Character: ${brief.hero.trim() || 'N/A'}`,
-        `3. Modes of Payment (on design): ${brief.paymentModes.trim() || 'N/A'}`,
-        `4. Preferred Color Theme (1-2 colors): ${brief.colors.trim() || 'N/A'}`,
-        `5. Pilot Service Features: ${brief.pilotFeatures.trim() || 'N/A'}`,
-        `6. Call-to-Action (CTA): ${brief.cta.trim() || 'Message us now!'}`,
-        `7. Deadline (Min. 1 Day): ${brief.deadline.trim() || 'N/A'}`,
-        `8. Contact Details / Other Accounts (on design): ${brief.contactDetails.trim() || 'N/A'}`,
-        `9. Other Requests:\n${brief.otherRequests.trim() || '- None'}`,
+      'Design Brief Fill-up',
+      '',
+      `1. Title / Headline: ${brief.title.trim() || 'N/A'}`,
+      `2. Hero / Main Character: ${brief.hero.trim() || 'N/A'}`,
+      `3. Modes of Payment (on design): ${brief.paymentModes.trim() || 'N/A'}`,
+      `4. Preferred Color Theme (1-2 colors): ${brief.colors.trim() || 'N/A'}`,
+      `5. Pilot Service Features: ${brief.pilotFeatures.trim() || 'N/A'}`,
+      `6. Call-to-Action (CTA): ${brief.cta.trim() || 'Message us now!'}`,
+      `7. Deadline (Min. 1 Day): ${brief.deadline.trim() || 'N/A'}`,
+      `8. Contact Details / Other Accounts (on design): ${brief.contactDetails.trim() || 'N/A'}`,
+      `9. Other Requests:\n${brief.otherRequests.trim() || '- None'}`,
     ].join('\n');
 
     setSubmitting(true);
@@ -129,7 +129,6 @@ export default function CartPage() {
         body: JSON.stringify({ commissionId: commission.id }),
       }).catch((err) => console.warn('Email notify fallback:', err));
 
-      // 3. Clear cart & show confirmation
       clearCart();
       setSubmittedOrder(commission);
     } catch (err) {
@@ -141,27 +140,27 @@ export default function CartPage() {
 
   if (submittedOrder) {
     return (
-      <section style={{ padding: '70px 20px' }}>
+      <section style={{ padding: '48px 14px' }}>
         <div className="container" style={{ maxWidth: '650px' }}>
           <div className="card" style={{ textAlign: 'center' }}>
             <i
               className="fa-solid fa-circle-check"
-              style={{ fontSize: '4rem', color: '#16a34a', marginBottom: '15px' }}
+              style={{ fontSize: '3.4rem', color: '#16a34a', marginBottom: '12px' }}
             ></i>
-            <h1 style={{ fontSize: '3rem', marginBottom: '10px' }}>
+            <h1 style={{ fontSize: '2.5rem', marginBottom: '10px' }}>
               Commission Submitted!
             </h1>
-            <p style={{ color: '#666', marginBottom: '20px' }}>
+            <p style={{ color: '#666', marginBottom: '18px' }}>
               We received your commission request and emailed Mark Lawrence. Your order status is
               currently <span className="status-pill status-unpaid">UNPAID</span>.
             </p>
             <div
               style={{
                 background: '#f8f9fa',
-                padding: '18px',
+                padding: '16px',
                 borderRadius: '8px',
                 textAlign: 'left',
-                marginBottom: '25px',
+                marginBottom: '22px',
               }}
             >
               <p>
@@ -171,12 +170,12 @@ export default function CartPage() {
               <p>
                 <strong>Payment Method:</strong> Pay via GCash (Handled on Facebook)
               </p>
-              <p style={{ marginTop: '8px', fontSize: '0.9rem', color: '#555' }}>
+              <p style={{ marginTop: '8px', fontSize: '0.88rem', color: '#555' }}>
                 Next step: Send us a message on Facebook Messenger so we can confirm your brief and
                 provide the GCash details!
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <a href={fbUrl} target="_blank" rel="noreferrer" className="btn">
                 <i className="fa-brands fa-facebook-messenger"></i> Message on Facebook to Pay
               </a>
@@ -199,11 +198,11 @@ export default function CartPage() {
         </div>
       </div>
 
-      <section style={{ padding: '10px 0 70px' }}>
+      <section className="cart-section">
         <div className="container">
           {cart.length === 0 ? (
-            <div className="card" style={{ textAlign: 'center', padding: '50px 20px' }}>
-              <h2 style={{ fontSize: '2.5rem', marginBottom: '10px' }}>Your Cart is Empty</h2>
+            <div className="card" style={{ textAlign: 'center', padding: '40px 18px' }}>
+              <h2 style={{ fontSize: '2.2rem', marginBottom: '10px' }}>Your Cart is Empty</h2>
               <p style={{ color: '#666', marginBottom: '20px' }}>
                 Browse our design packages and add items to start a commission.
               </p>
@@ -212,37 +211,19 @@ export default function CartPage() {
               </Link>
             </div>
           ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                gap: '30px',
-                alignItems: 'start',
-              }}
-            >
-              {/* Cart Items */}
+            <div className="cart-grid">
               <div className="card">
-                <h2 style={{ fontSize: '2.2rem', marginBottom: '20px' }}>Selected Services</h2>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <h2 style={{ fontSize: '2rem', marginBottom: '16px' }}>Selected Services</h2>
+                <div className="cart-item-list">
                   {cart.map((item) => (
-                    <div
-                      key={item.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        paddingBottom: '14px',
-                        borderBottom: '1px solid #eee',
-                        gap: '12px',
-                      }}
-                    >
-                      <div>
-                        <strong>{item.title}</strong>
-                        <div style={{ fontSize: '0.85rem', color: '#666' }}>
+                    <div key={item.id} className="cart-item-row">
+                      <div className="cart-item-details">
+                        <strong className="cart-item-title">{item.title}</strong>
+                        <div className="cart-item-price">
                           ₱{Number(item.price).toLocaleString()} each
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="cart-qty-controls">
                         <button
                           type="button"
                           className="btn-small"
@@ -250,7 +231,7 @@ export default function CartPage() {
                         >
                           -
                         </button>
-                        <span style={{ minWidth: '20px', textAlign: 'center' }}>
+                        <span style={{ minWidth: '22px', textAlign: 'center', fontWeight: 600 }}>
                           {item.quantity}
                         </span>
                         <button
@@ -274,33 +255,21 @@ export default function CartPage() {
                   ))}
                 </div>
 
-                <div
-                  style={{
-                    marginTop: '20px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    fontSize: '1.3rem',
-                    fontWeight: 'bold',
-                  }}
-                >
+                <div className="cart-total-row">
                   <span>Total Estimate:</span>
-                  <span style={{ color: 'var(--accent-color)', fontSize: '2rem', fontFamily: 'Zuume' }}>
-                    ₱{cartTotal.toLocaleString()}
-                  </span>
+                  <span className="cart-total-amount">₱{cartTotal.toLocaleString()}</span>
                 </div>
               </div>
 
-              {/* Checkout Form */}
               <div className="card">
-                <h2 style={{ fontSize: '2.2rem', marginBottom: '10px' }}>Checkout</h2>
-                <p style={{ color: '#666', fontSize: '0.9rem', marginBottom: '20px' }}>
+                <h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Checkout</h2>
+                <p style={{ color: '#666', fontSize: '0.88rem', marginBottom: '18px' }}>
                   Payment Method: <strong>Pay via GCash (Handled on Facebook)</strong>
                 </p>
 
                 {!user ? (
-                  <div style={{ background: '#f8f9fa', padding: '20px', borderRadius: '8px' }}>
-                    <p style={{ marginBottom: '15px' }}>
+                  <div style={{ background: '#f8f9fa', padding: '18px', borderRadius: '8px' }}>
+                    <p style={{ marginBottom: '14px' }}>
                       Please sign in or create a free client account so we can attach your contact
                       details and notify you about your commission.
                     </p>
@@ -340,7 +309,7 @@ export default function CartPage() {
                     </div>
 
                     <div className="form-group">
-                      <label>Facebook Name / Profile Link (Important for GCash payment)</label>
+                      <label>Facebook Name / Profile Link (for GCash payment)</label>
                       <input
                         type="text"
                         className="form-control"
@@ -350,121 +319,115 @@ export default function CartPage() {
                       />
                     </div>
 
-                    <div
-                    style={{
-                        background: '#f8f9fa',
-                        border: '1px solid #e5e7eb',
-                        padding: '16px',
-                        borderRadius: '10px',
-                        marginBottom: '18px',
-                    }}
-                    >
-                    <h3 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>Design Brief Fill-Up</h3>
+                    <div className="cart-brief-box">
+                      <h3>Design Brief Fill-Up</h3>
 
-                    <div className="form-group">
-                        <label>1. Title / Headline * (e.g. PILOT SERVICE, LOOKING FOR CLIENT, RANK UP MADE EASY)</label>
+                      <div className="form-group">
+                        <label>
+                          1. Title / Headline * (e.g. PILOT SERVICE, RANK UP MADE EASY)
+                        </label>
                         <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. Mark's Pilot Service / Rank Up Made Easy"
-                        value={brief.title}
-                        onChange={(e) => setBrief({ ...brief, title: e.target.value })}
-                        required
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Mark's Pilot Service / Rank Up Made Easy"
+                          value={brief.title}
+                          onChange={(e) => setBrief({ ...brief, title: e.target.value })}
+                          required
                         />
-                    </div>
+                      </div>
 
-                    <div className="form-group">
+                      <div className="form-group">
                         <label>2. Which Hero / Main Character should we use?</label>
                         <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. Gusion Soul Revelation, Chou Iori Yagami"
-                        value={brief.hero}
-                        onChange={(e) => setBrief({ ...brief, hero: e.target.value })}
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Gusion Soul Revelation, Chou Iori Yagami"
+                          value={brief.hero}
+                          onChange={(e) => setBrief({ ...brief, hero: e.target.value })}
                         />
-                    </div>
+                      </div>
 
-                    <div className="form-group">
-                        <label>3. Your Modes of Payment (to display on the design)</label>
+                      <div className="form-group">
+                        <label>3. Your Modes of Payment (to display on design)</label>
                         <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. GCash, Maya, BPI"
-                        value={brief.paymentModes}
-                        onChange={(e) => setBrief({ ...brief, paymentModes: e.target.value })}
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. GCash, Maya, BPI"
+                          value={brief.paymentModes}
+                          onChange={(e) => setBrief({ ...brief, paymentModes: e.target.value })}
                         />
-                    </div>
+                      </div>
 
-                    <div className="form-group">
-                        <label>4. Preferred Edit Colors (provide 1–2 colors)</label>
+                      <div className="form-group">
+                        <label>4. Preferred Edit Colors (1–2 colors)</label>
                         <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. Crimson Red & Black"
-                        value={brief.colors}
-                        onChange={(e) => setBrief({ ...brief, colors: e.target.value })}
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Crimson Red & Black"
+                          value={brief.colors}
+                          onChange={(e) => setBrief({ ...brief, colors: e.target.value })}
                         />
-                    </div>
+                      </div>
 
-                    <div className="form-group">
-                        <label>5. Pilot Service Features (skip if not a pilot service)</label>
+                      <div className="form-group">
+                        <label>5. Pilot Service Features (skip if not pilot)</label>
                         <textarea
-                        rows="2"
-                        className="form-control"
-                        placeholder="e.g. ✅ Fast Process, ✅ 100% Safe & Legit, ✅ Livestream Available"
-                        value={brief.pilotFeatures}
-                        onChange={(e) => setBrief({ ...brief, pilotFeatures: e.target.value })}
+                          rows="2"
+                          className="form-control"
+                          placeholder="e.g. Fast Process, 100% Safe & Legit, Livestream Available"
+                          value={brief.pilotFeatures}
+                          onChange={(e) => setBrief({ ...brief, pilotFeatures: e.target.value })}
                         />
-                    </div>
+                      </div>
 
-                    <div className="form-group">
+                      <div className="form-group">
                         <label>6. Choose a Call-to-Action (CTA)</label>
                         <select
-                        className="form-control"
-                        value={brief.cta}
-                        onChange={(e) => setBrief({ ...brief, cta: e.target.value })}
+                          className="form-control"
+                          value={brief.cta}
+                          onChange={(e) => setBrief({ ...brief, cta: e.target.value })}
                         >
-                        <option value="Message us now!">Message us now!</option>
-                        <option value="Inquire us now!">Inquire us now!</option>
-                        <option value="Reserve a slot">Reserve a slot</option>
-                        <option value="Learn more">Learn more</option>
-                        <option value="Contact us">Contact us</option>
+                          <option value="Message us now!">Message us now!</option>
+                          <option value="Inquire us now!">Inquire us now!</option>
+                          <option value="Reserve a slot">Reserve a slot</option>
+                          <option value="Learn more">Learn more</option>
+                          <option value="Contact us">Contact us</option>
                         </select>
-                    </div>
+                      </div>
 
-                    <div className="form-group">
+                      <div className="form-group">
                         <label>7. Preferred Deadline * (Minimum 1 day)</label>
                         <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. Nov 25, 2026 / 2 days"
-                        value={brief.deadline}
-                        onChange={(e) => setBrief({ ...brief, deadline: e.target.value })}
-                        required
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Nov 25, 2026 / 2 days"
+                          value={brief.deadline}
+                          onChange={(e) => setBrief({ ...brief, deadline: e.target.value })}
+                          required
                         />
-                    </div>
+                      </div>
 
-                    <div className="form-group">
-                        <label>8. Contact Details / Other Accounts (to show on the design)</label>
+                      <div className="form-group">
+                        <label>8. Contact Details / Other Accounts (on design)</label>
                         <input
-                        type="text"
-                        className="form-control"
-                        placeholder="e.g. FB: Juan Pilot | Discord: juan#1234"
-                        value={brief.contactDetails}
-                        onChange={(e) => setBrief({ ...brief, contactDetails: e.target.value })}
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. FB: Juan Pilot | Discord: juan#1234"
+                          value={brief.contactDetails}
+                          onChange={(e) => setBrief({ ...brief, contactDetails: e.target.value })}
                         />
-                    </div>
+                      </div>
 
-                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
                         <label>9. Other Requests / Notes</label>
                         <textarea
-                        rows="3"
-                        className="form-control"
-                        placeholder="- Any extra layout notes or reference links..."
-                        value={brief.otherRequests}
-                        onChange={(e) => setBrief({ ...brief, otherRequests: e.target.value })}
+                          rows="3"
+                          className="form-control"
+                          placeholder="- Any extra layout notes or reference links..."
+                          value={brief.otherRequests}
+                          onChange={(e) => setBrief({ ...brief, otherRequests: e.target.value })}
                         />
-                    </div>
+                      </div>
                     </div>
 
                     <div
@@ -473,9 +436,9 @@ export default function CartPage() {
                         border: '1px solid #bfdbfe',
                         padding: '12px',
                         borderRadius: '8px',
-                        fontSize: '0.85rem',
+                        fontSize: '0.84rem',
                         color: '#1e3a8a',
-                        marginBottom: '18px',
+                        marginBottom: '16px',
                       }}
                     >
                       <i className="fa-solid fa-wallet"></i> <strong>Payment Method:</strong> Pay

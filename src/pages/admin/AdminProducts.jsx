@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import ImageUploader from '../../components/ImageUploader';
+import Pagination from '../../components/Pagination';
 
 const EMPTY_FORM = {
   id: null,
@@ -20,6 +21,9 @@ export default function AdminProducts() {
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const loadProducts = async () => {
     const { data } = await supabase
@@ -91,6 +95,10 @@ export default function AdminProducts() {
     await loadProducts();
   };
 
+  const totalPages = Math.max(1, Math.ceil(products.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = products.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   return (
     <div className="card">
       <div
@@ -124,7 +132,7 @@ export default function AdminProducts() {
             </tr>
           </thead>
           <tbody>
-            {products.map((p) => (
+            {paginated.map((p) => (
               <tr key={p.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
                 <td style={{ padding: '10px' }}>
                   {p.image_url ? (
@@ -176,9 +184,18 @@ export default function AdminProducts() {
         </table>
       </div>
 
+      <Pagination
+        currentPage={safePage}
+        totalItems={products.length}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
+
+      {/* Locked Modal */}
       {modalOpen && (
-        <div className="modal-overlay" onClick={() => setModalOpen(false)}>
-          <div className="modal-box wide" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay">
+          <div className="modal-box wide">
             <div className="modal-header">
               <h2 style={{ fontSize: '2rem', margin: 0 }}>
                 {form.id ? 'Edit Service / Bundle' : 'Add New Service / Bundle'}
@@ -193,6 +210,7 @@ export default function AdminProducts() {
                   fontSize: '1.4rem',
                   cursor: 'pointer',
                 }}
+                aria-label="Close modal"
               >
                 <i className="fa-solid fa-xmark"></i>
               </button>

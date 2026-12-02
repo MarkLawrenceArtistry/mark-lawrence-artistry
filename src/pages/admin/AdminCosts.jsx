@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import Pagination from '../../components/Pagination';
 
 const COST_CATEGORIES = [
   'Software / Tools',
@@ -31,6 +32,9 @@ export default function AdminCosts() {
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterMonth, setFilterMonth] = useState('all');
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -57,6 +61,10 @@ export default function AdminCosts() {
   useEffect(() => {
     loadCosts();
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filterCategory, filterMonth]);
 
   const openNewModal = () => {
     setForm({ ...EMPTY_FORM, cost_date: getTodayDate() });
@@ -134,6 +142,10 @@ export default function AdminCosts() {
       c.category?.toLowerCase().includes(q);
     return matchesCat && matchesMonth && matchesSearch;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const totalAllTime = costs.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
   const totalThisMonth = costs
@@ -251,76 +263,87 @@ export default function AdminCosts() {
         ) : filtered.length === 0 ? (
           <p style={{ color: '#666' }}>No expenses recorded yet.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ borderBottom: '2px solid #eee' }}>
-                  <th style={{ padding: '10px' }}>Date</th>
-                  <th style={{ padding: '10px' }}>Expense</th>
-                  <th style={{ padding: '10px' }}>Category</th>
-                  <th style={{ padding: '10px' }}>Amount</th>
-                  <th style={{ padding: '10px' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((c) => (
-                  <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                    <td style={{ padding: '10px', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
-                      {c.cost_date}
-                    </td>
-                    <td style={{ padding: '10px' }}>
-                      <strong>{c.title}</strong>
-                      {c.notes && (
-                        <div style={{ fontSize: '0.8rem', color: '#666' }}>{c.notes}</div>
-                      )}
-                    </td>
-                    <td style={{ padding: '10px' }}>
-                      <span
-                        style={{
-                          background: '#f3f4f6',
-                          padding: '3px 8px',
-                          borderRadius: '6px',
-                          fontSize: '0.8rem',
-                        }}
-                      >
-                        {c.category}
-                      </span>
-                    </td>
-                    <td style={{ padding: '10px', fontWeight: 700, color: '#dc2626' }}>
-                      -₱{Number(c.amount).toLocaleString()}
-                    </td>
-                    <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Edit"
-                          onClick={() => openEditModal(c)}
-                        >
-                          <i className="fa-solid fa-pen"></i>
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          style={{ color: '#dc2626' }}
-                          title="Delete"
-                          onClick={() => handleDelete(c.id)}
-                        >
-                          <i className="fa-solid fa-trash"></i>
-                        </button>
-                      </div>
-                    </td>
+          <>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #eee' }}>
+                    <th style={{ padding: '10px' }}>Date</th>
+                    <th style={{ padding: '10px' }}>Expense</th>
+                    <th style={{ padding: '10px' }}>Category</th>
+                    <th style={{ padding: '10px' }}>Amount</th>
+                    <th style={{ padding: '10px' }}>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {paginated.map((c) => (
+                    <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                      <td style={{ padding: '10px', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
+                        {c.cost_date}
+                      </td>
+                      <td style={{ padding: '10px' }}>
+                        <strong>{c.title}</strong>
+                        {c.notes && (
+                          <div style={{ fontSize: '0.8rem', color: '#666' }}>{c.notes}</div>
+                        )}
+                      </td>
+                      <td style={{ padding: '10px' }}>
+                        <span
+                          style={{
+                            background: '#f3f4f6',
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            fontSize: '0.8rem',
+                          }}
+                        >
+                          {c.category}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px', fontWeight: 700, color: '#dc2626' }}>
+                        -₱{Number(c.amount).toLocaleString()}
+                      </td>
+                      <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Edit"
+                            onClick={() => openEditModal(c)}
+                          >
+                            <i className="fa-solid fa-pen"></i>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ color: '#dc2626' }}
+                            title="Delete"
+                            onClick={() => handleDelete(c.id)}
+                          >
+                            <i className="fa-solid fa-trash"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              currentPage={safePage}
+              totalItems={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+            />
+          </>
         )}
       </div>
 
+      {/* Locked Cost Modal */}
       {modalOpen && (
-        <div className="modal-overlay" onClick={() => setModalOpen(false)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay">
+          <div className="modal-box">
             <div className="modal-header">
               <h2 style={{ fontSize: '2rem', margin: 0 }}>
                 {form.id ? 'Edit Expense' : 'Add New Expense'}
@@ -335,6 +358,7 @@ export default function AdminCosts() {
                   fontSize: '1.4rem',
                   cursor: 'pointer',
                 }}
+                aria-label="Close modal"
               >
                 <i className="fa-solid fa-xmark"></i>
               </button>

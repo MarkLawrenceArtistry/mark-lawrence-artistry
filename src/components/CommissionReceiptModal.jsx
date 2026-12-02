@@ -24,11 +24,9 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     canvas.height = height;
     const ctx = canvas.getContext('2d');
 
-    // Background
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, width, height);
 
-    // Header Banner
     ctx.fillStyle = '#2b2b2b';
     ctx.fillRect(0, 0, width, 115);
     ctx.fillStyle = '#ee3154';
@@ -41,7 +39,6 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     ctx.fillStyle = '#d4d4d8';
     ctx.fillText('Official Commission Receipt / Order Summary', 40, 82);
 
-    // Status Pill
     ctx.fillStyle = isPaid ? '#16a34a' : '#d97706';
     ctx.fillRect(width - 170, 38, 130, 38);
     ctx.fillStyle = '#ffffff';
@@ -50,7 +47,6 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     ctx.fillText(commission.payment_status.toUpperCase(), width - 105, 63);
     ctx.textAlign = 'left';
 
-    // Metadata
     ctx.fillStyle = '#1a1a1a';
     ctx.font = 'bold 15px Arial';
     ctx.fillText(`Receipt No: ${receiptNo}`, 40, 160);
@@ -59,7 +55,6 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     ctx.fillText(`Date: ${dateStr}`, 40, 185);
     ctx.fillText(`Payment Method: ${commission.payment_method || 'GCash via Facebook'}`, 40, 208);
 
-    // Client Info
     ctx.fillStyle = '#1a1a1a';
     ctx.font = 'bold 15px Arial';
     ctx.fillText('Billed To:', 420, 160);
@@ -69,7 +64,6 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     if (commission.client_contact) ctx.fillText(commission.client_contact, 420, 208);
     if (commission.client_email) ctx.fillText(commission.client_email, 420, 230);
 
-    // Divider
     ctx.strokeStyle = '#e5e7eb';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -77,7 +71,6 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     ctx.lineTo(width - 40, 260);
     ctx.stroke();
 
-    // Table Header
     ctx.fillStyle = '#1a1a1a';
     ctx.font = 'bold 14px Arial';
     ctx.fillText('SERVICE / ITEM', 40, 290);
@@ -86,7 +79,6 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     ctx.fillText('AMOUNT', width - 40, 290);
     ctx.textAlign = 'left';
 
-    // Items
     let y = 325;
     ctx.font = '14px Arial';
     items.forEach((item) => {
@@ -102,14 +94,12 @@ export default function CommissionReceiptModal({ commission, onClose }) {
       y += 40;
     });
 
-    // Total Divider
     ctx.strokeStyle = '#e5e7eb';
     ctx.beginPath();
     ctx.moveTo(40, y + 10);
     ctx.lineTo(width - 40, y + 10);
     ctx.stroke();
 
-    // Total
     ctx.font = 'bold 22px Arial';
     ctx.fillStyle = '#1a1a1a';
     ctx.fillText('TOTAL AMOUNT', 40, y + 52);
@@ -122,7 +112,6 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     );
     ctx.textAlign = 'left';
 
-    // Footer Note
     ctx.fillStyle = '#777777';
     ctx.font = '13px Arial';
     ctx.fillText(
@@ -138,8 +127,8 @@ export default function CommissionReceiptModal({ commission, onClose }) {
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay">
+      <div className="modal-box">
         <div className="modal-header">
           <div>
             <h2 style={{ fontSize: '2rem', margin: 0 }}>Commission Receipt</h2>
@@ -157,6 +146,7 @@ export default function CommissionReceiptModal({ commission, onClose }) {
               fontSize: '1.4rem',
               cursor: 'pointer',
             }}
+            aria-label="Close modal"
           >
             <i className="fa-solid fa-xmark"></i>
           </button>
@@ -252,6 +242,9 @@ export default function CommissionReceiptModal({ commission, onClose }) {
           </button>
           <button type="button" className="btn" onClick={handleDownloadPng}>
             <i className="fa-solid fa-download"></i> Export Receipt (PNG)
+          </button>
+          <button type="button" className="btn secondary" onClick={onClose}>
+            Close
           </button>
         </div>
       </div>

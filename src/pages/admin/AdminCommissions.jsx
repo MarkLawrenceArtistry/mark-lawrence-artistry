@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import CommissionDetailModal from '../../components/CommissionDetailModal';
 import CommissionReceiptModal from '../../components/CommissionReceiptModal';
+import Pagination from '../../components/Pagination';
 
 const EMPTY_FORM = {
   id: null,
@@ -34,6 +35,14 @@ const WORK_STATUS_STYLES = {
   cancelled: { background: '#fee2e2', color: '#991b1b', borderColor: '#ef4444' },
 };
 
+function toLocalDateStr(dateInput) {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
 export default function AdminCommissions() {
   const [commissions, setCommissions] = useState([]);
   const [products, setProducts] = useState([]);
@@ -48,8 +57,16 @@ export default function AdminCommissions() {
   const [detailOrder, setDetailOrder] = useState(null);
   const [receiptOrder, setReceiptOrder] = useState(null);
 
+  // Filters (hidden by default)
+  const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState('');
   const [filterPayment, setFilterPayment] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const loadData = async () => {
     const [
@@ -72,6 +89,10 @@ export default function AdminCommissions() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filterPayment, startDate, endDate]);
 
   const openNewModal = () => {
     setForm(EMPTY_FORM);
@@ -175,7 +196,6 @@ export default function AdminCommissions() {
     try {
       let crmClientId = form.crm_client_id;
 
-      // Optionally save manual entry into the Clients directory
       if (!crmClientId && !form.client_id && form.save_new_client && form.client_name.trim()) {
         const { data: newClient, error: clientErr } = await supabase
           .from('clients')
@@ -255,8 +275,23 @@ export default function AdminCommissions() {
       c.client_name?.toLowerCase().includes(q) ||
       c.tag?.toLowerCase().includes(q) ||
       c.description?.toLowerCase().includes(q);
-    return matchesPayment && matchesSearch;
+
+    const rowDate = toLocalDateStr(c.created_at);
+    const matchesStart = !startDate || (rowDate && rowDate >= startDate);
+    const matchesEnd = !endDate || (rowDate && rowDate <= endDate);
+
+    return matchesPayment && matchesSearch && matchesStart && matchesEnd;
   });
+
+  const activeFilterCount =
+    (search ? 1 : 0) +
+    (filterPayment !== 'all' ? 1 : 0) +
+    (startDate ? 1 : 0) +
+    (endDate ? 1 : 0);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const linkedProfileIds = new Set(clients.map((c) => c.profile_id).filter(Boolean));
   const unlinkedProfiles = profiles.filter((p) => !linkedProfileIds.has(p.id));
@@ -270,7 +305,7 @@ export default function AdminCommissions() {
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '12px',
-          marginBottom: '20px',
+          marginBottom: '16px',
         }}
       >
         <h2 style={{ fontSize: '2.2rem', margin: 0 }}>
@@ -278,30 +313,140 @@ export default function AdminCommissions() {
         </h2>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            type="text"
-            className="form-control"
-            style={{ width: '210px' }}
-            placeholder="Search client or tag..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <select
-            className="form-control"
-            style={{ width: '145px' }}
-            value={filterPayment}
-            onChange={(e) => setFilterPayment(e.target.value)}
+          <button
+            type="button"
+            className="btn secondary"
+            style={
+              showFilters || activeFilterCount > 0
+                ? { backgroundColor: 'var(--accent-color)' }
+                : undefined
+            }
+            onClick={() => setShowFilters((prev) => !prev)}
           >
-            <option value="all">All Payments</option>
-            <option value="unpaid">Unpaid</option>
-            <option value="paid">Paid</option>
-            <option value="refunded">Refunded</option>
-          </select>
+            <i className="fa-solid fa-filter"></i>{' '}
+            {showFilters ? 'Hide Filters' : 'Filters'}
+            {activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+          </button>
+
           <button type="button" className="btn" onClick={openNewModal}>
             <i className="fa-solid fa-plus"></i> Input New Commission
           </button>
         </div>
       </div>
+
+      {/* Collapsible Filters Toolbar (hidden by default) */}
+      {showFilters && (
+        <div
+          style={{
+            display: 'flex',
+            gap: '10px',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+            marginBottom: '18px',
+            background: '#f8f9fa',
+            padding: '12px',
+            borderRadius: '10px',
+            border: '1px solid #e5e7eb',
+          }}
+        >
+          <div style={{ flex: '1 1 200px' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                marginBottom: '4px',
+              }}
+            >
+              Search
+            </label>
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Search client or tag..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          <div style={{ flex: '0 1 150px' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                marginBottom: '4px',
+              }}
+            >
+              Payment Status
+            </label>
+            <select
+              className="form-control"
+              value={filterPayment}
+              onChange={(e) => setFilterPayment(e.target.value)}
+            >
+              <option value="all">All Payments</option>
+              <option value="unpaid">Unpaid</option>
+              <option value="paid">Paid</option>
+              <option value="refunded">Refunded</option>
+            </select>
+          </div>
+
+          <div style={{ flex: '0 1 155px' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                marginBottom: '4px',
+              }}
+            >
+              Start Date
+            </label>
+            <input
+              type="date"
+              className="form-control"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
+
+          <div style={{ flex: '0 1 155px' }}>
+            <label
+              style={{
+                display: 'block',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                marginBottom: '4px',
+              }}
+            >
+              End Date
+            </label>
+            <input
+              type="date"
+              className="form-control"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </div>
+
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              className="btn-small"
+              style={{ background: '#6b7280', height: '42px', borderRadius: '8px' }}
+              onClick={() => {
+                setSearch('');
+                setFilterPayment('all');
+                setStartDate('');
+                setEndDate('');
+              }}
+            >
+              <i className="fa-solid fa-xmark"></i> Clear
+            </button>
+          )}
+        </div>
+      )}
 
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -317,130 +462,147 @@ export default function AdminCommissions() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((c) => {
-              const payStyle =
-                PAYMENT_STATUS_STYLES[c.payment_status] || PAYMENT_STATUS_STYLES.unpaid;
-              const workStyle =
-                WORK_STATUS_STYLES[c.work_status] || WORK_STATUS_STYLES.pending;
+            {paginated.length === 0 ? (
+              <tr>
+                <td colSpan="7" style={{ padding: '24px', textAlign: 'center', color: '#666' }}>
+                  No commissions match your current filters.
+                </td>
+              </tr>
+            ) : (
+              paginated.map((c) => {
+                const payStyle =
+                  PAYMENT_STATUS_STYLES[c.payment_status] || PAYMENT_STATUS_STYLES.unpaid;
+                const workStyle =
+                  WORK_STATUS_STYLES[c.work_status] || WORK_STATUS_STYLES.pending;
 
-              return (
-                <tr
-                  key={c.id}
-                  style={{
-                    borderBottom: '1px solid #f0f0f0',
-                    borderLeft: `4px solid ${payStyle.borderColor}`,
-                  }}
-                >
-                  <td style={{ padding: '10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-                    {new Date(c.created_at).toLocaleDateString()}
-                    <div style={{ fontSize: '0.75rem', color: '#888' }}>
-                      {c.source === 'website_cart' ? 'Cart Order' : 'Manual'}
-                    </div>
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    <strong>{c.client_name}</strong>
-                    <div style={{ fontSize: '0.8rem', color: '#666' }}>
-                      {c.fb_name || c.client_contact || c.client_email}
-                    </div>
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    <span
-                      style={{
-                        background: '#f3f4f6',
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                      }}
-                    >
-                      {c.tag}
-                    </span>
-                  </td>
-                  <td style={{ padding: '10px', fontWeight: 600 }}>
-                    ₱{Number(c.total_amount).toLocaleString()}
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    <select
-                      className="status-select"
-                      style={{
-                        backgroundColor: payStyle.background,
-                        color: payStyle.color,
-                        borderColor: payStyle.borderColor,
-                        minWidth: '112px',
-                      }}
-                      value={c.payment_status}
-                      onChange={(e) => quickUpdateStatus(c.id, 'payment_status', e.target.value)}
-                    >
-                      <option value="unpaid">Unpaid</option>
-                      <option value="paid">Paid</option>
-                      <option value="refunded">Refunded</option>
-                    </select>
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    <select
-                      className="status-select"
-                      style={{
-                        backgroundColor: workStyle.background,
-                        color: workStyle.color,
-                        borderColor: workStyle.borderColor,
-                        minWidth: '126px',
-                      }}
-                      value={c.work_status}
-                      onChange={(e) => quickUpdateStatus(c.id, 'work_status', e.target.value)}
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="revision">Revision</option>
-                      <option value="completed">Completed</option>
-                      <option value="cancelled">Cancelled</option>
-                    </select>
-                  </td>
-                  <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="View Details"
-                        onClick={() => setDetailOrder(c)}
+                return (
+                  <tr
+                    key={c.id}
+                    style={{
+                      borderBottom: '1px solid #f0f0f0',
+                      borderLeft: `4px solid ${payStyle.borderColor}`,
+                    }}
+                  >
+                    <td style={{ padding: '10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                      {new Date(c.created_at).toLocaleDateString()}
+                      <div style={{ fontSize: '0.75rem', color: '#888' }}>
+                        {c.source === 'website_cart' ? 'Cart Order' : 'Manual'}
+                      </div>
+                    </td>
+                    <td style={{ padding: '10px' }}>
+                      <strong>{c.client_name}</strong>
+                      <div style={{ fontSize: '0.8rem', color: '#666' }}>
+                        {c.fb_name || c.client_contact || c.client_email}
+                      </div>
+                    </td>
+                    <td style={{ padding: '10px' }}>
+                      <span
+                        style={{
+                          background: '#f3f4f6',
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                          fontSize: '0.8rem',
+                        }}
                       >
-                        <i className="fa-solid fa-eye"></i>
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn accent"
-                        title="Receipt"
-                        onClick={() => setReceiptOrder(c)}
+                        {c.tag}
+                      </span>
+                    </td>
+                    <td style={{ padding: '10px', fontWeight: 600 }}>
+                      ₱{Number(c.total_amount).toLocaleString()}
+                    </td>
+                    <td style={{ padding: '10px' }}>
+                      <select
+                        className="status-select"
+                        style={{
+                          backgroundColor: payStyle.background,
+                          color: payStyle.color,
+                          borderColor: payStyle.borderColor,
+                          minWidth: '112px',
+                        }}
+                        value={c.payment_status}
+                        onChange={(e) => quickUpdateStatus(c.id, 'payment_status', e.target.value)}
                       >
-                        <i className="fa-solid fa-receipt"></i>
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Edit"
-                        onClick={() => openEditModal(c)}
+                        <option value="unpaid">Unpaid</option>
+                        <option value="paid">Paid</option>
+                        <option value="refunded">Refunded</option>
+                      </select>
+                    </td>
+                    <td style={{ padding: '10px' }}>
+                      <select
+                        className="status-select"
+                        style={{
+                          backgroundColor: workStyle.background,
+                          color: workStyle.color,
+                          borderColor: workStyle.borderColor,
+                          minWidth: '126px',
+                        }}
+                        value={c.work_status}
+                        onChange={(e) => quickUpdateStatus(c.id, 'work_status', e.target.value)}
                       >
-                        <i className="fa-solid fa-pen"></i>
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        style={{ color: '#dc2626' }}
-                        title="Delete"
-                        onClick={() => handleDelete(c.id)}
-                      >
-                        <i className="fa-solid fa-trash"></i>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                        <option value="pending">Pending</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="revision">Revision</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </td>
+                    <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="View Details"
+                          onClick={() => setDetailOrder(c)}
+                        >
+                          <i className="fa-solid fa-eye"></i>
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn accent"
+                          title="Receipt"
+                          onClick={() => setReceiptOrder(c)}
+                        >
+                          <i className="fa-solid fa-receipt"></i>
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Edit"
+                          onClick={() => openEditModal(c)}
+                        >
+                          <i className="fa-solid fa-pen"></i>
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ color: '#dc2626' }}
+                          title="Delete"
+                          onClick={() => handleDelete(c.id)}
+                        >
+                          <i className="fa-solid fa-trash"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
 
+      <Pagination
+        currentPage={safePage}
+        totalItems={filtered.length}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
+
+      {/* Locked Commission Form Modal */}
       {formModalOpen && (
-        <div className="modal-overlay" onClick={() => setFormModalOpen(false)}>
-          <div className="modal-box wide" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay">
+          <div className="modal-box wide">
             <div className="modal-header">
               <h2 style={{ fontSize: '2rem', margin: 0 }}>
                 {form.id ? 'Edit Commission' : 'Input New Commission'}
@@ -455,6 +617,7 @@ export default function AdminCommissions() {
                   fontSize: '1.4rem',
                   cursor: 'pointer',
                 }}
+                aria-label="Close modal"
               >
                 <i className="fa-solid fa-xmark"></i>
               </button>

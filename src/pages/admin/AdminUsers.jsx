@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import Pagination from '../../components/Pagination';
 
 const EMPTY_CLIENT_FORM = {
   id: null,
@@ -19,6 +20,9 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [tableError, setTableError] = useState('');
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_CLIENT_FORM);
@@ -56,6 +60,10 @@ export default function AdminUsers() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, activeTab]);
 
   const getClientStats = (client) => {
     let ordersCount = 0;
@@ -148,7 +156,11 @@ export default function AdminUsers() {
   };
 
   const handleDeleteClient = async (client) => {
-    if (!window.confirm(`Delete client "${client.full_name}"? Existing commissions will keep their saved text details.`)) {
+    if (
+      !window.confirm(
+        `Delete client "${client.full_name}"? Existing commissions will keep their saved text details.`
+      )
+    ) {
       return;
     }
     await supabase.from('clients').delete().eq('id', client.id);
@@ -188,6 +200,18 @@ export default function AdminUsers() {
       u.email?.toLowerCase().includes(q) ||
       u.contact_number?.toLowerCase().includes(q) ||
       u.fb_name?.toLowerCase().includes(q)
+  );
+
+  const activeList = activeTab === 'clients' ? filteredClients : filteredProfiles;
+  const totalPages = Math.max(1, Math.ceil(activeList.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedClients = filteredClients.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
+  const paginatedProfiles = filteredProfiles.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
   );
 
   const linkedProfileIds = new Set(clients.map((c) => c.profile_id).filter(Boolean));
@@ -253,57 +277,128 @@ export default function AdminUsers() {
             No clients yet. Click <strong>Add Client</strong> to create one.
           </p>
         ) : (
+          <>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <thead>
+                  <tr style={{ borderBottom: '2px solid #eee' }}>
+                    <th style={{ padding: '10px' }}>Client Name</th>
+                    <th style={{ padding: '10px' }}>Contact #</th>
+                    <th style={{ padding: '10px' }}>Facebook</th>
+                    <th style={{ padding: '10px' }}>Email</th>
+                    <th style={{ padding: '10px' }}>Orders</th>
+                    <th style={{ padding: '10px' }}>Paid Spent</th>
+                    <th style={{ padding: '10px' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedClients.map((c) => {
+                    const st = getClientStats(c);
+                    return (
+                      <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                        <td style={{ padding: '10px' }}>
+                          <strong>{c.full_name}</strong>
+                          {c.notes && (
+                            <div style={{ fontSize: '0.78rem', color: '#666' }}>{c.notes}</div>
+                          )}
+                        </td>
+                        <td style={{ padding: '10px' }}>{c.contact_number || '—'}</td>
+                        <td style={{ padding: '10px' }}>{c.fb_name || '—'}</td>
+                        <td style={{ padding: '10px' }}>{c.email || '—'}</td>
+                        <td style={{ padding: '10px' }}>{st.ordersCount}</td>
+                        <td style={{ padding: '10px', fontWeight: 600 }}>
+                          ₱{st.paidTotal.toLocaleString()}
+                        </td>
+                        <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title="Edit Client"
+                              onClick={() => openEditModal(c)}
+                            >
+                              <i className="fa-solid fa-pen"></i>
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{ color: '#dc2626' }}
+                              title="Delete Client"
+                              onClick={() => handleDeleteClient(c)}
+                            >
+                              <i className="fa-solid fa-trash"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              currentPage={safePage}
+              totalItems={filteredClients.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+            />
+          </>
+        )
+      ) : filteredProfiles.length === 0 ? (
+        <p style={{ color: '#666' }}>No matching registered accounts found.</p>
+      ) : (
+        <>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid #eee' }}>
-                  <th style={{ padding: '10px' }}>Client Name</th>
+                  <th style={{ padding: '10px' }}>Name</th>
+                  <th style={{ padding: '10px' }}>Role</th>
+                  <th style={{ padding: '10px' }}>Email</th>
                   <th style={{ padding: '10px' }}>Contact #</th>
                   <th style={{ padding: '10px' }}>Facebook</th>
-                  <th style={{ padding: '10px' }}>Email</th>
                   <th style={{ padding: '10px' }}>Orders</th>
                   <th style={{ padding: '10px' }}>Paid Spent</th>
-                  <th style={{ padding: '10px' }}>Actions</th>
+                  <th style={{ padding: '10px' }}>CRM</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredClients.map((c) => {
-                  const st = getClientStats(c);
+                {paginatedProfiles.map((u) => {
+                  const st = getProfileStats(u.id);
+                  const alreadySaved = linkedProfileIds.has(u.id);
                   return (
-                    <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                    <tr key={u.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                      <td style={{ padding: '10px', fontWeight: 600 }}>{u.full_name || '—'}</td>
                       <td style={{ padding: '10px' }}>
-                        <strong>{c.full_name}</strong>
-                        {c.notes && (
-                          <div style={{ fontSize: '0.78rem', color: '#666' }}>{c.notes}</div>
-                        )}
+                        <span
+                          className={`status-pill ${
+                            u.role === 'admin' ? 'status-paid' : 'status-in_progress'
+                          }`}
+                        >
+                          {u.role}
+                        </span>
                       </td>
-                      <td style={{ padding: '10px' }}>{c.contact_number || '—'}</td>
-                      <td style={{ padding: '10px' }}>{c.fb_name || '—'}</td>
-                      <td style={{ padding: '10px' }}>{c.email || '—'}</td>
+                      <td style={{ padding: '10px' }}>{u.email}</td>
+                      <td style={{ padding: '10px' }}>{u.contact_number || '—'}</td>
+                      <td style={{ padding: '10px' }}>{u.fb_name || '—'}</td>
                       <td style={{ padding: '10px' }}>{st.ordersCount}</td>
                       <td style={{ padding: '10px', fontWeight: 600 }}>
                         ₱{st.paidTotal.toLocaleString()}
                       </td>
-                      <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', gap: '6px' }}>
+                      <td style={{ padding: '10px' }}>
+                        {alreadySaved ? (
+                          <span className="status-pill status-paid">In Directory</span>
+                        ) : (
                           <button
                             type="button"
-                            className="icon-btn"
-                            title="Edit Client"
-                            onClick={() => openEditModal(c)}
+                            className="btn-small"
+                            onClick={() => handleImportProfile(u)}
                           >
-                            <i className="fa-solid fa-pen"></i>
+                            + Save to Clients
                           </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            style={{ color: '#dc2626' }}
-                            title="Delete Client"
-                            onClick={() => handleDeleteClient(c)}
-                          >
-                            <i className="fa-solid fa-trash"></i>
-                          </button>
-                        </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -311,71 +406,21 @@ export default function AdminUsers() {
               </tbody>
             </table>
           </div>
-        )
-      ) : filteredProfiles.length === 0 ? (
-        <p style={{ color: '#666' }}>No matching registered accounts found.</p>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ borderBottom: '2px solid #eee' }}>
-                <th style={{ padding: '10px' }}>Name</th>
-                <th style={{ padding: '10px' }}>Role</th>
-                <th style={{ padding: '10px' }}>Email</th>
-                <th style={{ padding: '10px' }}>Contact #</th>
-                <th style={{ padding: '10px' }}>Facebook</th>
-                <th style={{ padding: '10px' }}>Orders</th>
-                <th style={{ padding: '10px' }}>Paid Spent</th>
-                <th style={{ padding: '10px' }}>CRM</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredProfiles.map((u) => {
-                const st = getProfileStats(u.id);
-                const alreadySaved = linkedProfileIds.has(u.id);
-                return (
-                  <tr key={u.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                    <td style={{ padding: '10px', fontWeight: 600 }}>{u.full_name || '—'}</td>
-                    <td style={{ padding: '10px' }}>
-                      <span
-                        className={`status-pill ${
-                          u.role === 'admin' ? 'status-paid' : 'status-in_progress'
-                        }`}
-                      >
-                        {u.role}
-                      </span>
-                    </td>
-                    <td style={{ padding: '10px' }}>{u.email}</td>
-                    <td style={{ padding: '10px' }}>{u.contact_number || '—'}</td>
-                    <td style={{ padding: '10px' }}>{u.fb_name || '—'}</td>
-                    <td style={{ padding: '10px' }}>{st.ordersCount}</td>
-                    <td style={{ padding: '10px', fontWeight: 600 }}>
-                      ₱{st.paidTotal.toLocaleString()}
-                    </td>
-                    <td style={{ padding: '10px' }}>
-                      {alreadySaved ? (
-                        <span className="status-pill status-paid">In Directory</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-small"
-                          onClick={() => handleImportProfile(u)}
-                        >
-                          + Save to Clients
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+
+          <Pagination
+            currentPage={safePage}
+            totalItems={filteredProfiles.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+          />
+        </>
       )}
 
+      {/* Locked Client Modal */}
       {modalOpen && (
-        <div className="modal-overlay" onClick={() => setModalOpen(false)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay">
+          <div className="modal-box">
             <div className="modal-header">
               <h2 style={{ fontSize: '2rem', margin: 0 }}>
                 {form.id ? 'Edit Client' : 'Add New Client'}
@@ -390,6 +435,7 @@ export default function AdminUsers() {
                   fontSize: '1.4rem',
                   cursor: 'pointer',
                 }}
+                aria-label="Close modal"
               >
                 <i className="fa-solid fa-xmark"></i>
               </button>
