@@ -2,17 +2,50 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 
+function toLocalMonthKey(dateInput) {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getRecentMonths(count) {
+  const now = new Date();
+  const months = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-US', { month: 'short', year: '2-digit' });
+    months.push({ key, label });
+  }
+  return months;
+}
+
 export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
+  const [monthRange, setMonthRange] = useState(6);
+  const [hoveredRevIdx, setHoveredRevIdx] = useState(null);
+  const [hoveredCountIdx, setHoveredCountIdx] = useState(null);
+
+  const [rawOrders, setRawOrders] = useState([]);
+  const [rawCosts, setRawCosts] = useState([]);
+
   const [stats, setStats] = useState({
     totalVisits: 0,
     uniqueVisitors: 0,
     visitsToday: 0,
     topPages: [],
     totalSales: 0,
+    totalCosts: 0,
+    netMoney: 0,
+    thisMonthCosts: 0,
+    thisMonthCount: 0,
+    thisMonthPaidCount: 0,
+    thisMonthUnpaidCount: 0,
+    thisMonthPaidValue: 0,
     unpaidValue: 0,
     paidCount: 0,
     unpaidCount: 0,
+    costsCount: 0,
     bestSellers: [],
     recentOrders: [],
   });
@@ -24,6 +57,7 @@ export default function AdminDashboard() {
       const [
         { count: totalVisits, data: visitRows },
         { data: commissions },
+        { data: costs },
       ] = await Promise.all([
         supabase
           .from('page_visits')
@@ -34,13 +68,22 @@ export default function AdminDashboard() {
           .from('commissions')
           .select('*')
           .order('created_at', { ascending: false }),
+        supabase
+          .from('costs')
+          .select('*')
+          .order('cost_date', { ascending: false }),
       ]);
 
       const visits = visitRows || [];
       const orders = commissions || [];
+      const expenses = costs || [];
 
-      // 1. Page Visits Analytics
+      setRawOrders(orders);
+      setRawCosts(expenses);
+
       const todayStr = new Date().toISOString().slice(0, 10);
+      const currentMonthKey = toLocalMonthKey(new Date());
+
       const uniqueSet = new Set();
       const pageCounts = {};
       let visitsToday = 0;
@@ -58,21 +101,34 @@ export default function AdminDashboard() {
         .sort((a, b) => b.count - a.count)
         .slice(0, 6);
 
-      // 2. Sales & Best Sellers Analytics
       let totalSales = 0;
       let unpaidValue = 0;
       let paidCount = 0;
       let unpaidCount = 0;
+      let thisMonthCount = 0;
+      let thisMonthPaidCount = 0;
+      let thisMonthUnpaidCount = 0;
+      let thisMonthPaidValue = 0;
       const sellerMap = {};
 
       orders.forEach((order) => {
         const amt = Number(order.total_amount) || 0;
+        const orderMonth = toLocalMonthKey(order.created_at);
+
+        if (orderMonth === currentMonthKey) {
+          thisMonthCount += 1;
+          if (order.payment_status === 'paid') {
+            thisMonthPaidCount += 1;
+            thisMonthPaidValue += amt;
+          } else if (order.payment_status === 'unpaid') {
+            thisMonthUnpaidCount += 1;
+          }
+        }
 
         if (order.payment_status === 'paid') {
           totalSales += amt;
           paidCount += 1;
 
-          // Aggregate Best Sellers from Paid Orders
           if (Array.isArray(order.items) && order.items.length > 0) {
             order.items.forEach((item) => {
               const key = item.title || 'Unknown';
@@ -93,6 +149,16 @@ export default function AdminDashboard() {
         }
       });
 
+      let totalCosts = 0;
+      let thisMonthCosts = 0;
+      expenses.forEach((exp) => {
+        const amt = Number(exp.amount) || 0;
+        totalCosts += amt;
+        if (exp.cost_date?.slice(0, 7) === currentMonthKey) {
+          thisMonthCosts += amt;
+        }
+      });
+
       const bestSellers = Object.values(sellerMap)
         .sort((a, b) => b.qty - a.qty || b.revenue - a.revenue)
         .slice(0, 8);
@@ -103,9 +169,17 @@ export default function AdminDashboard() {
         visitsToday,
         topPages,
         totalSales,
+        totalCosts,
+        netMoney: totalSales - totalCosts,
+        thisMonthCosts,
+        thisMonthCount,
+        thisMonthPaidCount,
+        thisMonthUnpaidCount,
+        thisMonthPaidValue,
         unpaidValue,
         paidCount,
         unpaidCount,
+        costsCount: expenses.length,
         bestSellers,
         recentOrders: orders.slice(0, 6),
       });
@@ -124,9 +198,77 @@ export default function AdminDashboard() {
     );
   }
 
+  // Build monthly series for both charts
+  const months = getRecentMonths(monthRange);
+  const monthlyData = months.map((m) => {
+    let paidRevenue = 0;
+    let totalOrders = 0;
+    let paidOrders = 0;
+    let unpaidOrders = 0;
+    let costTotal = 0;
+
+    rawOrders.forEach((o) => {
+      if (toLocalMonthKey(o.created_at) === m.key) {
+        totalOrders += 1;
+        if (o.payment_status === 'paid') {
+          paidRevenue += Number(o.total_amount) || 0;
+          paidOrders += 1;
+        } else if (o.payment_status === 'unpaid') {
+          unpaidOrders += 1;
+        }
+      }
+    });
+
+    rawCosts.forEach((c) => {
+      if (c.cost_date?.slice(0, 7) === m.key) {
+        costTotal += Number(c.amount) || 0;
+      }
+    });
+
+    return {
+      ...m,
+      paidRevenue,
+      costTotal,
+      net: paidRevenue - costTotal,
+      totalOrders,
+      paidOrders,
+      unpaidOrders,
+    };
+  });
+
+  // Chart 1 geometry: Dual-Line (Black = Paid Revenue, Red = Costs)
+  const W = 640;
+  const H = 250;
+  const PAD = { top: 24, right: 24, bottom: 38, left: 60 };
+  const plotW = W - PAD.left - PAD.right;
+  const plotH = H - PAD.top - PAD.bottom;
+
+  const maxMoney = Math.max(
+    100,
+    ...monthlyData.map((d) => Math.max(d.paidRevenue, d.costTotal))
+  );
+  const getX = (idx) =>
+    monthlyData.length === 1
+      ? PAD.left + plotW / 2
+      : PAD.left + (idx / (monthlyData.length - 1)) * plotW;
+  const getYMoney = (val) => PAD.top + plotH - (val / maxMoney) * plotH;
+
+  const paidLinePoints = monthlyData
+    .map((d, i) => `${getX(i)},${getYMoney(d.paidRevenue)}`)
+    .join(' ');
+  const costLinePoints = monthlyData
+    .map((d, i) => `${getX(i)},${getYMoney(d.costTotal)}`)
+    .join(' ');
+
+  // Chart 2 geometry: Monthly No. of Commissions
+  const maxCount = Math.max(1, ...monthlyData.map((d) => d.totalOrders));
+  const barSlotW = plotW / monthlyData.length;
+  const barW = Math.min(36, barSlotW * 0.56);
+  const getYCount = (val) => PAD.top + plotH - (val / maxCount) * plotH;
+
   const statCardStyle = {
     background: '#fff',
-    padding: '24px',
+    padding: '22px',
     borderRadius: '12px',
     boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
     borderTop: '4px solid var(--accent-color)',
@@ -135,57 +277,415 @@ export default function AdminDashboard() {
   const maxSellerQty = stats.bestSellers[0]?.qty || 1;
 
   return (
-    <div style={{ display: 'grid', gap: '30px' }}>
-      {/* KPI Cards */}
+    <div style={{ display: 'grid', gap: '28px' }}>
+      {/* KPI Grid */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '20px',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: '18px',
         }}
       >
-        <div style={statCardStyle}>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>TOTAL PAID SALES</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3.2rem', color: '#16a34a' }}>
+        <div
+          style={{
+            ...statCardStyle,
+            borderTopColor: stats.netMoney >= 0 ? '#16a34a' : '#dc2626',
+          }}
+        >
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+            TOTAL MONEY I HAVE (NET)
+          </div>
+          <div
+            style={{
+              fontFamily: 'Zuume',
+              fontSize: '3rem',
+              color: stats.netMoney >= 0 ? '#16a34a' : '#dc2626',
+            }}
+          >
+            {stats.netMoney < 0 ? '-' : ''}₱{Math.abs(stats.netMoney).toLocaleString()}
+          </div>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+            ₱{stats.totalSales.toLocaleString()} paid − ₱{stats.totalCosts.toLocaleString()} costs
+          </div>
+        </div>
+
+        <div style={{ ...statCardStyle, borderTopColor: '#1a1a1a' }}>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>COMMISSIONS THIS MONTH</div>
+          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: 'var(--dark-text)' }}>
+            {stats.thisMonthCount}
+          </div>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+            {stats.thisMonthPaidCount} paid (₱{stats.thisMonthPaidValue.toLocaleString()}) •{' '}
+            {stats.thisMonthUnpaidCount} unpaid
+          </div>
+        </div>
+
+        <div style={{ ...statCardStyle, borderTopColor: '#16a34a' }}>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>TOTAL PAID SALES</div>
+          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#16a34a' }}>
             ₱{stats.totalSales.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>
             {stats.paidCount} paid commission(s)
           </div>
         </div>
 
-        <div style={statCardStyle}>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>UNPAID / PENDING</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3.2rem', color: '#d97706' }}>
+        <div style={{ ...statCardStyle, borderTopColor: '#dc2626' }}>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>TOTAL COSTS</div>
+          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#dc2626' }}>
+            ₱{stats.totalCosts.toLocaleString()}
+          </div>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+            {stats.costsCount} expense(s) • ₱{stats.thisMonthCosts.toLocaleString()} this month
+          </div>
+        </div>
+
+        <div style={{ ...statCardStyle, borderTopColor: '#d97706' }}>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>UNPAID / PENDING</div>
+          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#d97706' }}>
             ₱{stats.unpaidValue.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>
             {stats.unpaidCount} awaiting GCash
           </div>
         </div>
 
         <div style={statCardStyle}>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>TOTAL PAGE VISITS</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3.2rem', color: 'var(--dark-text)' }}>
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>PAGE VISITS</div>
+          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: 'var(--accent-color)' }}>
             {stats.totalVisits.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>
-            {stats.visitsToday} visits today
-          </div>
-        </div>
-
-        <div style={statCardStyle}>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>UNIQUE VISITORS</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3.2rem', color: 'var(--accent-color)' }}>
-            {stats.uniqueVisitors.toLocaleString()}
-          </div>
-          <div style={{ fontSize: '0.85rem', color: '#666' }}>
-            Across public pages
+          <div style={{ fontSize: '0.82rem', color: '#666' }}>
+            {stats.visitsToday} today • {stats.uniqueVisitors.toLocaleString()} unique
           </div>
         </div>
       </div>
 
-      {/* Best Sellers + Top Pages */}
+      {/* Month Range Toggle */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '10px',
+        }}
+      >
+        <h2 style={{ fontSize: '2rem', margin: 0 }}>Monthly Performance & Cashflow</h2>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            type="button"
+            className="btn-small"
+            style={{
+              background:
+                monthRange === 6 ? 'var(--accent-color)' : 'var(--secondary-accent-color)',
+            }}
+            onClick={() => setMonthRange(6)}
+          >
+            Last 6 Months
+          </button>
+          <button
+            type="button"
+            className="btn-small"
+            style={{
+              background:
+                monthRange === 12 ? 'var(--accent-color)' : 'var(--secondary-accent-color)',
+            }}
+            onClick={() => setMonthRange(12)}
+          >
+            Last 12 Months
+          </button>
+        </div>
+      </div>
+
+      {/* Charts Grid */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+          gap: '24px',
+        }}
+      >
+        {/* Chart 1: Paid Commissions (Black) vs Costs (Red) */}
+        <div className="card">
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              flexWrap: 'wrap',
+              gap: '10px',
+              marginBottom: '10px',
+            }}
+          >
+            <div>
+              <h2 style={{ fontSize: '1.9rem', margin: 0 }}>
+                Paid Commissions vs. Costs
+              </h2>
+              <p style={{ fontSize: '0.82rem', color: '#666', margin: 0 }}>
+                Monthly income vs expenses (hover points for net breakdown)
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '14px', fontSize: '0.82rem', fontWeight: 600 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span
+                  style={{
+                    width: '10px',
+                    height: '10px',
+                    borderRadius: '50%',
+                    background: '#1a1a1a',
+                    display: 'inline-block',
+                  }}
+                />
+                Paid Commissions
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span
+                  style={{
+                    width: '10px',
+                    height: '10px',
+                    borderRadius: '50%',
+                    background: '#ee3154',
+                    display: 'inline-block',
+                  }}
+                />
+                Costs
+              </span>
+            </div>
+          </div>
+
+          <div className="chart-wrapper">
+            <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg">
+              {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                const y = PAD.top + plotH * (1 - t);
+                const val = Math.round(maxMoney * t);
+                return (
+                  <g key={t}>
+                    <line
+                      x1={PAD.left}
+                      y1={y}
+                      x2={W - PAD.right}
+                      y2={y}
+                      stroke="#e5e7eb"
+                      strokeDasharray={t === 0 ? '0' : '4 4'}
+                    />
+                    <text
+                      x={PAD.left - 8}
+                      y={y + 4}
+                      textAnchor="end"
+                      fontSize="11"
+                      fill="#6b7280"
+                    >
+                      ₱{val >= 1000 ? `${(val / 1000).toFixed(1)}k` : val}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Hover guide line */}
+              {hoveredRevIdx !== null && (
+                <line
+                  x1={getX(hoveredRevIdx)}
+                  y1={PAD.top}
+                  x2={getX(hoveredRevIdx)}
+                  y2={PAD.top + plotH}
+                  stroke="#d4d4d8"
+                  strokeWidth="1.5"
+                />
+              )}
+
+              {/* Black Line: Paid Commissions */}
+              <polyline
+                fill="none"
+                stroke="#1a1a1a"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={paidLinePoints}
+              />
+
+              {/* Red Line: Costs */}
+              <polyline
+                fill="none"
+                stroke="#ee3154"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={costLinePoints}
+              />
+
+              {/* Data Points + Hover Hitboxes */}
+              {monthlyData.map((d, i) => {
+                const cx = getX(i);
+                const cyPaid = getYMoney(d.paidRevenue);
+                const cyCost = getYMoney(d.costTotal);
+                const isHovered = hoveredRevIdx === i;
+
+                return (
+                  <g
+                    key={d.key}
+                    onMouseEnter={() => setHoveredRevIdx(i)}
+                    onMouseLeave={() => setHoveredRevIdx(null)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <rect
+                      x={cx - Math.max(18, plotW / monthlyData.length / 2)}
+                      y={PAD.top}
+                      width={Math.max(36, plotW / monthlyData.length)}
+                      height={plotH + 24}
+                      fill="transparent"
+                    />
+                    <circle
+                      cx={cx}
+                      cy={cyPaid}
+                      r={isHovered ? 6 : 4}
+                      fill="#1a1a1a"
+                      stroke="#fff"
+                      strokeWidth="1.5"
+                    />
+                    <circle
+                      cx={cx}
+                      cy={cyCost}
+                      r={isHovered ? 6 : 4}
+                      fill="#ee3154"
+                      stroke="#fff"
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x={cx}
+                      y={H - 12}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight={isHovered ? '700' : '400'}
+                      fill={isHovered ? '#1a1a1a' : '#6b7280'}
+                    >
+                      {d.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+
+            {hoveredRevIdx !== null && monthlyData[hoveredRevIdx] && (
+              <div className="chart-tooltip">
+                <strong>{monthlyData[hoveredRevIdx].label}</strong>
+                <div>
+                  Paid (Black):{' '}
+                  <strong>₱{monthlyData[hoveredRevIdx].paidRevenue.toLocaleString()}</strong>
+                </div>
+                <div style={{ color: '#fca5a5' }}>
+                  Costs (Red):{' '}
+                  <strong>₱{monthlyData[hoveredRevIdx].costTotal.toLocaleString()}</strong>
+                </div>
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.2)', marginTop: '4px', paddingTop: '4px' }}>
+                  Net:{' '}
+                  <strong>
+                    ₱{monthlyData[hoveredRevIdx].net.toLocaleString()}
+                  </strong>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Chart 2: No. of Commissions Monthly */}
+        <div className="card">
+          <div style={{ marginBottom: '10px' }}>
+            <h2 style={{ fontSize: '1.9rem', margin: 0 }}>No. of Commissions Monthly</h2>
+            <p style={{ fontSize: '0.82rem', color: '#666', margin: 0 }}>
+              Total commission orders received per month
+            </p>
+          </div>
+
+          <div className="chart-wrapper">
+            <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg">
+              {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                const y = PAD.top + plotH * (1 - t);
+                const val = Math.round(maxCount * t);
+                return (
+                  <g key={t}>
+                    <line
+                      x1={PAD.left}
+                      y1={y}
+                      x2={W - PAD.right}
+                      y2={y}
+                      stroke="#e5e7eb"
+                      strokeDasharray={t === 0 ? '0' : '4 4'}
+                    />
+                    <text
+                      x={PAD.left - 8}
+                      y={y + 4}
+                      textAnchor="end"
+                      fontSize="11"
+                      fill="#6b7280"
+                    >
+                      {val}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {monthlyData.map((d, i) => {
+                const cx = PAD.left + barSlotW * i + barSlotW / 2;
+                const barTop = getYCount(d.totalOrders);
+                const barH = Math.max(2, PAD.top + plotH - barTop);
+                const isHovered = hoveredCountIdx === i;
+
+                return (
+                  <g
+                    key={d.key}
+                    onMouseEnter={() => setHoveredCountIdx(i)}
+                    onMouseLeave={() => setHoveredCountIdx(null)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <rect
+                      x={cx - barW / 2}
+                      y={d.totalOrders === 0 ? PAD.top + plotH - 2 : barTop}
+                      width={barW}
+                      height={d.totalOrders === 0 ? 2 : barH}
+                      rx="4"
+                      fill={isHovered ? '#ee3154' : '#2b2b2b'}
+                    />
+                    <text
+                      x={cx}
+                      y={(d.totalOrders === 0 ? PAD.top + plotH : barTop) - 6}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight="700"
+                      fill="#1a1a1a"
+                    >
+                      {d.totalOrders}
+                    </text>
+                    <text
+                      x={cx}
+                      y={H - 12}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight={isHovered ? '700' : '400'}
+                      fill={isHovered ? '#1a1a1a' : '#6b7280'}
+                    >
+                      {d.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+
+            {hoveredCountIdx !== null && monthlyData[hoveredCountIdx] && (
+              <div className="chart-tooltip">
+                <strong>{monthlyData[hoveredCountIdx].label}</strong>
+                <div>
+                  Total Commissions: <strong>{monthlyData[hoveredCountIdx].totalOrders}</strong>
+                </div>
+                <div>Paid: {monthlyData[hoveredCountIdx].paidOrders}</div>
+                <div>Unpaid: {monthlyData[hoveredCountIdx].unpaidOrders}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Best Sellers & Top Visited Pages */}
       <div
         style={{
           display: 'grid',
@@ -268,7 +768,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Recent Orders */}
+      {/* Recent Commissions */}
       <div className="card">
         <div
           style={{

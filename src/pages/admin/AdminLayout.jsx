@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AdminDashboard from './AdminDashboard';
 import AdminCommissions from './AdminCommissions';
+import AdminCosts from './AdminCosts';
 import AdminProducts from './AdminProducts';
 import AdminPortfolio from './AdminPortfolio';
 import AdminTerms from './AdminTerms';
@@ -64,6 +65,14 @@ export default function AdminLayout() {
           </NavLink>
 
           <NavLink
+            to="/admin/costs"
+            className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
+            onClick={closeSidebar}
+          >
+            <i className="fa-solid fa-coins"></i> Costs & Expenses
+          </NavLink>
+
+          <NavLink
             to="/admin/products"
             className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
             onClick={closeSidebar}
@@ -99,9 +108,9 @@ export default function AdminLayout() {
             to="/admin/users"
             className={({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`}
             onClick={closeSidebar}
-            >
-            <i className="fa-solid fa-users"></i> Users / Clients
-            </NavLink>
+          >
+            <i className="fa-solid fa-users"></i> Clients & Users
+          </NavLink>
         </nav>
 
         <div className="admin-sidebar-footer">
@@ -140,6 +149,7 @@ export default function AdminLayout() {
           <Routes>
             <Route index element={<AdminDashboard />} />
             <Route path="commissions" element={<AdminCommissions />} />
+            <Route path="costs" element={<AdminCosts />} />
             <Route path="products" element={<AdminProducts />} />
             <Route path="portfolio" element={<AdminPortfolio />} />
             <Route path="terms" element={<AdminTerms />} />

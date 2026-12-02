@@ -5,6 +5,10 @@ import CommissionReceiptModal from '../../components/CommissionReceiptModal';
 
 const EMPTY_FORM = {
   id: null,
+  selected_client_key: '',
+  crm_client_id: null,
+  client_id: null,
+  save_new_client: false,
   client_name: '',
   client_contact: '',
   client_email: '',
@@ -16,9 +20,26 @@ const EMPTY_FORM = {
   work_status: 'pending',
 };
 
+const PAYMENT_STATUS_STYLES = {
+  unpaid: { background: '#fef3c7', color: '#92400e', borderColor: '#f59e0b' },
+  paid: { background: '#dcfce7', color: '#166534', borderColor: '#22c55e' },
+  refunded: { background: '#fee2e2', color: '#991b1b', borderColor: '#ef4444' },
+};
+
+const WORK_STATUS_STYLES = {
+  pending: { background: '#f3f4f6', color: '#374151', borderColor: '#9ca3af' },
+  in_progress: { background: '#dbeafe', color: '#1e40af', borderColor: '#3b82f6' },
+  revision: { background: '#ede9fe', color: '#5b21b6', borderColor: '#8b5cf6' },
+  completed: { background: '#dcfce7', color: '#166534', borderColor: '#22c55e' },
+  cancelled: { background: '#fee2e2', color: '#991b1b', borderColor: '#ef4444' },
+};
+
 export default function AdminCommissions() {
   const [commissions, setCommissions] = useState([]);
   const [products, setProducts] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+
   const [form, setForm] = useState(EMPTY_FORM);
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -31,12 +52,21 @@ export default function AdminCommissions() {
   const [filterPayment, setFilterPayment] = useState('all');
 
   const loadData = async () => {
-    const [{ data: commData }, { data: prodData }] = await Promise.all([
+    const [
+      { data: commData },
+      { data: prodData },
+      { data: clientData },
+      { data: profileData },
+    ] = await Promise.all([
       supabase.from('commissions').select('*').order('created_at', { ascending: false }),
       supabase.from('products').select('title, price').order('sort_order'),
+      supabase.from('clients').select('*').order('full_name', { ascending: true }),
+      supabase.from('profiles').select('*').order('full_name', { ascending: true }),
     ]);
     setCommissions(commData || []);
     setProducts(prodData || []);
+    setClients(clientData || []);
+    setProfiles(profileData || []);
   };
 
   useEffect(() => {
@@ -50,8 +80,19 @@ export default function AdminCommissions() {
   };
 
   const openEditModal = (c) => {
+    let selectedKey = '';
+    if (c.crm_client_id) {
+      selectedKey = `client:${c.crm_client_id}`;
+    } else if (c.client_id) {
+      selectedKey = `profile:${c.client_id}`;
+    }
+
     setForm({
       id: c.id,
+      selected_client_key: selectedKey,
+      crm_client_id: c.crm_client_id || null,
+      client_id: c.client_id || null,
+      save_new_client: false,
       client_name: c.client_name || '',
       client_contact: c.client_contact || '',
       client_email: c.client_email || '',
@@ -64,6 +105,55 @@ export default function AdminCommissions() {
     });
     setMsg({ type: '', text: '' });
     setFormModalOpen(true);
+  };
+
+  const handleClientSelect = (key) => {
+    if (!key) {
+      setForm((prev) => ({
+        ...prev,
+        selected_client_key: '',
+        crm_client_id: null,
+        client_id: null,
+      }));
+      return;
+    }
+
+    if (key.startsWith('client:')) {
+      const id = key.replace('client:', '');
+      const found = clients.find((c) => c.id === id);
+      if (found) {
+        setForm((prev) => ({
+          ...prev,
+          selected_client_key: key,
+          crm_client_id: found.id,
+          client_id: found.profile_id || null,
+          save_new_client: false,
+          client_name: found.full_name || '',
+          client_contact: found.contact_number || '',
+          client_email: found.email || '',
+          fb_name: found.fb_name || '',
+        }));
+      }
+      return;
+    }
+
+    if (key.startsWith('profile:')) {
+      const id = key.replace('profile:', '');
+      const found = profiles.find((p) => p.id === id);
+      if (found) {
+        setForm((prev) => ({
+          ...prev,
+          selected_client_key: key,
+          crm_client_id: null,
+          client_id: found.id,
+          save_new_client: false,
+          client_name: found.full_name || found.email || '',
+          client_contact: found.contact_number || '',
+          client_email: found.email || '',
+          fb_name: found.fb_name || '',
+        }));
+      }
+    }
   };
 
   const handleProductPreset = (title) => {
@@ -82,20 +172,41 @@ export default function AdminCommissions() {
     setSaving(true);
     setMsg({ type: '', text: '' });
 
-    const payload = {
-      client_name: form.client_name.trim(),
-      client_contact: form.client_contact.trim(),
-      client_email: form.client_email.trim(),
-      fb_name: form.fb_name.trim(),
-      tag: form.tag.trim() || 'Custom',
-      description: form.description.trim(),
-      total_amount: Number(form.total_amount) || 0,
-      payment_status: form.payment_status,
-      work_status: form.work_status,
-      updated_at: new Date().toISOString(),
-    };
-
     try {
+      let crmClientId = form.crm_client_id;
+
+      // Optionally save manual entry into the Clients directory
+      if (!crmClientId && !form.client_id && form.save_new_client && form.client_name.trim()) {
+        const { data: newClient, error: clientErr } = await supabase
+          .from('clients')
+          .insert({
+            full_name: form.client_name.trim(),
+            contact_number: form.client_contact.trim(),
+            email: form.client_email.trim(),
+            fb_name: form.fb_name.trim(),
+          })
+          .select()
+          .single();
+
+        if (clientErr) throw clientErr;
+        crmClientId = newClient.id;
+      }
+
+      const payload = {
+        crm_client_id: crmClientId || null,
+        client_id: form.client_id || null,
+        client_name: form.client_name.trim(),
+        client_contact: form.client_contact.trim(),
+        client_email: form.client_email.trim(),
+        fb_name: form.fb_name.trim(),
+        tag: form.tag.trim() || 'Custom',
+        description: form.description.trim(),
+        total_amount: Number(form.total_amount) || 0,
+        payment_status: form.payment_status,
+        work_status: form.work_status,
+        updated_at: new Date().toISOString(),
+      };
+
       if (form.id) {
         const { error } = await supabase
           .from('commissions')
@@ -146,6 +257,9 @@ export default function AdminCommissions() {
       c.description?.toLowerCase().includes(q);
     return matchesPayment && matchesSearch;
   });
+
+  const linkedProfileIds = new Set(clients.map((c) => c.profile_id).filter(Boolean));
+  const unlinkedProfiles = profiles.filter((p) => !linkedProfileIds.has(p.id));
 
   return (
     <div className="card">
@@ -203,105 +317,127 @@ export default function AdminCommissions() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((c) => (
-              <tr key={c.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                <td style={{ padding: '10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-                  {new Date(c.created_at).toLocaleDateString()}
-                  <div style={{ fontSize: '0.75rem', color: '#888' }}>
-                    {c.source === 'website_cart' ? 'Cart Order' : 'Manual'}
-                  </div>
-                </td>
-                <td style={{ padding: '10px' }}>
-                  <strong>{c.client_name}</strong>
-                  <div style={{ fontSize: '0.8rem', color: '#666' }}>
-                    {c.fb_name || c.client_contact || c.client_email}
-                  </div>
-                </td>
-                <td style={{ padding: '10px' }}>
-                  <span
-                    style={{
-                      background: '#f3f4f6',
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      fontSize: '0.8rem',
-                    }}
-                  >
-                    {c.tag}
-                  </span>
-                </td>
-                <td style={{ padding: '10px', fontWeight: 600 }}>
-                  ₱{Number(c.total_amount).toLocaleString()}
-                </td>
-                <td style={{ padding: '10px' }}>
-                  <select
-                    className="form-control"
-                    style={{ padding: '6px 8px', fontSize: '0.85rem', minWidth: '105px' }}
-                    value={c.payment_status}
-                    onChange={(e) => quickUpdateStatus(c.id, 'payment_status', e.target.value)}
-                  >
-                    <option value="unpaid">Unpaid</option>
-                    <option value="paid">Paid</option>
-                    <option value="refunded">Refunded</option>
-                  </select>
-                </td>
-                <td style={{ padding: '10px' }}>
-                  <select
-                    className="form-control"
-                    style={{ padding: '6px 8px', fontSize: '0.85rem', minWidth: '115px' }}
-                    value={c.work_status}
-                    onChange={(e) => quickUpdateStatus(c.id, 'work_status', e.target.value)}
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="revision">Revision</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
-                </td>
-                <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="View Details"
-                      onClick={() => setDetailOrder(c)}
+            {filtered.map((c) => {
+              const payStyle =
+                PAYMENT_STATUS_STYLES[c.payment_status] || PAYMENT_STATUS_STYLES.unpaid;
+              const workStyle =
+                WORK_STATUS_STYLES[c.work_status] || WORK_STATUS_STYLES.pending;
+
+              return (
+                <tr
+                  key={c.id}
+                  style={{
+                    borderBottom: '1px solid #f0f0f0',
+                    borderLeft: `4px solid ${payStyle.borderColor}`,
+                  }}
+                >
+                  <td style={{ padding: '10px', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                    {new Date(c.created_at).toLocaleDateString()}
+                    <div style={{ fontSize: '0.75rem', color: '#888' }}>
+                      {c.source === 'website_cart' ? 'Cart Order' : 'Manual'}
+                    </div>
+                  </td>
+                  <td style={{ padding: '10px' }}>
+                    <strong>{c.client_name}</strong>
+                    <div style={{ fontSize: '0.8rem', color: '#666' }}>
+                      {c.fb_name || c.client_contact || c.client_email}
+                    </div>
+                  </td>
+                  <td style={{ padding: '10px' }}>
+                    <span
+                      style={{
+                        background: '#f3f4f6',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.8rem',
+                      }}
                     >
-                      <i className="fa-solid fa-eye"></i>
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn accent"
-                      title="Receipt"
-                      onClick={() => setReceiptOrder(c)}
+                      {c.tag}
+                    </span>
+                  </td>
+                  <td style={{ padding: '10px', fontWeight: 600 }}>
+                    ₱{Number(c.total_amount).toLocaleString()}
+                  </td>
+                  <td style={{ padding: '10px' }}>
+                    <select
+                      className="status-select"
+                      style={{
+                        backgroundColor: payStyle.background,
+                        color: payStyle.color,
+                        borderColor: payStyle.borderColor,
+                        minWidth: '112px',
+                      }}
+                      value={c.payment_status}
+                      onChange={(e) => quickUpdateStatus(c.id, 'payment_status', e.target.value)}
                     >
-                      <i className="fa-solid fa-receipt"></i>
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Edit"
-                      onClick={() => openEditModal(c)}
+                      <option value="unpaid">Unpaid</option>
+                      <option value="paid">Paid</option>
+                      <option value="refunded">Refunded</option>
+                    </select>
+                  </td>
+                  <td style={{ padding: '10px' }}>
+                    <select
+                      className="status-select"
+                      style={{
+                        backgroundColor: workStyle.background,
+                        color: workStyle.color,
+                        borderColor: workStyle.borderColor,
+                        minWidth: '126px',
+                      }}
+                      value={c.work_status}
+                      onChange={(e) => quickUpdateStatus(c.id, 'work_status', e.target.value)}
                     >
-                      <i className="fa-solid fa-pen"></i>
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      style={{ color: '#dc2626' }}
-                      title="Delete"
-                      onClick={() => handleDelete(c.id)}
-                    >
-                      <i className="fa-solid fa-trash"></i>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                      <option value="pending">Pending</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="revision">Revision</option>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </td>
+                  <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="View Details"
+                        onClick={() => setDetailOrder(c)}
+                      >
+                        <i className="fa-solid fa-eye"></i>
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn accent"
+                        title="Receipt"
+                        onClick={() => setReceiptOrder(c)}
+                      >
+                        <i className="fa-solid fa-receipt"></i>
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Edit"
+                        onClick={() => openEditModal(c)}
+                      >
+                        <i className="fa-solid fa-pen"></i>
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        style={{ color: '#dc2626' }}
+                        title="Delete"
+                        onClick={() => handleDelete(c.id)}
+                      >
+                        <i className="fa-solid fa-trash"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {/* Add/Edit Commission Modal */}
       {formModalOpen && (
         <div className="modal-overlay" onClick={() => setFormModalOpen(false)}>
           <div className="modal-box wide" onClick={(e) => e.stopPropagation()}>
@@ -326,6 +462,47 @@ export default function AdminCommissions() {
 
             <form onSubmit={handleSubmit} className="modal-body">
               {msg.text && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
+
+              <div
+                style={{
+                  background: '#f8f9fa',
+                  border: '1px solid #e5e7eb',
+                  padding: '14px',
+                  borderRadius: '8px',
+                  marginBottom: '16px',
+                }}
+              >
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>Select Client from Directory (Optional)</label>
+                  <select
+                    className="form-control"
+                    value={form.selected_client_key}
+                    onChange={(e) => handleClientSelect(e.target.value)}
+                  >
+                    <option value="">-- Manual / Custom Client Entry --</option>
+                    {clients.length > 0 && (
+                      <optgroup label="Saved Clients (CRM)">
+                        {clients.map((cl) => (
+                          <option key={cl.id} value={`client:${cl.id}`}>
+                            {cl.full_name}
+                            {cl.fb_name ? ` — ${cl.fb_name}` : ''}
+                            {cl.contact_number ? ` (${cl.contact_number})` : ''}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {unlinkedProfiles.length > 0 && (
+                      <optgroup label="Registered Website Accounts">
+                        {unlinkedProfiles.map((pr) => (
+                          <option key={pr.id} value={`profile:${pr.id}`}>
+                            {pr.full_name || pr.email} ({pr.email})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
+              </div>
 
               <div
                 style={{
@@ -395,6 +572,16 @@ export default function AdminCommissions() {
                 </div>
 
                 <div className="form-group">
+                  <label>Email Address</label>
+                  <input
+                    type="email"
+                    className="form-control"
+                    value={form.client_email}
+                    onChange={(e) => setForm({ ...form, client_email: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
                   <label>Facebook Name / Link</label>
                   <input
                     type="text"
@@ -432,6 +619,25 @@ export default function AdminCommissions() {
                   </select>
                 </div>
               </div>
+
+              {!form.crm_client_id && !form.client_id && (
+                <div
+                  className="form-group"
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <input
+                    id="saveNewClientCheck"
+                    type="checkbox"
+                    checked={form.save_new_client}
+                    onChange={(e) =>
+                      setForm({ ...form, save_new_client: e.target.checked })
+                    }
+                  />
+                  <label htmlFor="saveNewClientCheck" style={{ margin: 0 }}>
+                    Save this client to my Client Directory for future commissions
+                  </label>
+                </div>
+              )}
 
               <div className="form-group">
                 <label>Commission Description / Brief</label>
