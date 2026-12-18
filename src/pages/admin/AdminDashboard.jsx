@@ -20,6 +20,15 @@ function getRecentMonths(count) {
   return months;
 }
 
+function formatCompactPhp(val) {
+  const num = Number(val) || 0;
+  if (num >= 1000) {
+    const k = num / 1000;
+    return `₱${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  return `₱${num.toLocaleString()}`;
+}
+
 export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [monthRange, setMonthRange] = useState(6);
@@ -201,6 +210,7 @@ export default function AdminDashboard() {
   const months = getRecentMonths(monthRange);
   const monthlyData = months.map((m) => {
     let paidRevenue = 0;
+    let unpaidRevenue = 0;
     let totalOrders = 0;
     let paidOrders = 0;
     let unpaidOrders = 0;
@@ -208,11 +218,13 @@ export default function AdminDashboard() {
 
     rawOrders.forEach((o) => {
       if (toLocalMonthKey(o.created_at) === m.key) {
+        const amt = Number(o.total_amount) || 0;
         totalOrders += 1;
         if (o.payment_status === 'paid') {
-          paidRevenue += Number(o.total_amount) || 0;
+          paidRevenue += amt;
           paidOrders += 1;
         } else if (o.payment_status === 'unpaid') {
+          unpaidRevenue += amt;
           unpaidOrders += 1;
         }
       }
@@ -227,6 +239,7 @@ export default function AdminDashboard() {
     return {
       ...m,
       paidRevenue,
+      unpaidRevenue,
       costTotal,
       net: paidRevenue - costTotal,
       totalOrders,
@@ -235,9 +248,9 @@ export default function AdminDashboard() {
     };
   });
 
-  const W = 640;
-  const H = 250;
-  const PAD = { top: 24, right: 24, bottom: 38, left: 60 };
+  const W = 720;
+  const H = 275;
+  const PAD = { top: 28, right: 28, bottom: 54, left: 62 };
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
 
@@ -264,6 +277,7 @@ export default function AdminDashboard() {
   const getYCount = (val) => PAD.top + plotH - (val / maxCount) * plotH;
 
   const maxSellerQty = stats.bestSellers[0]?.qty || 1;
+  const thisMonthNet = stats.thisMonthPaidValue - stats.thisMonthCosts;
 
   return (
     <div style={{ display: 'grid', gap: '28px' }}>
@@ -288,19 +302,29 @@ export default function AdminDashboard() {
           </div>
         </div>
 
+        <div className="kpi-card" style={{ borderTop: '4px solid #16a34a' }}>
+          <div className="kpi-card-label">TOTAL PAID THIS MONTH</div>
+          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#16a34a' }}>
+            ₱{stats.thisMonthPaidValue.toLocaleString()}
+          </div>
+          <div className="kpi-card-sub">
+            {stats.thisMonthPaidCount} paid order(s) • Net:{' '}
+            {thisMonthNet < 0 ? '-' : ''}₱{Math.abs(thisMonthNet).toLocaleString()}
+          </div>
+        </div>
+
         <div className="kpi-card">
           <div className="kpi-card-label">COMMISSIONS THIS MONTH</div>
           <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: 'var(--dark-text)' }}>
             {stats.thisMonthCount}
           </div>
           <div className="kpi-card-sub">
-            {stats.thisMonthPaidCount} paid (₱{stats.thisMonthPaidValue.toLocaleString()}) •{' '}
-            {stats.thisMonthUnpaidCount} unpaid
+            {stats.thisMonthPaidCount} paid • {stats.thisMonthUnpaidCount} unpaid
           </div>
         </div>
 
         <div className="kpi-card">
-          <div className="kpi-card-label">TOTAL PAID SALES</div>
+          <div className="kpi-card-label">TOTAL PAID SALES (ALL TIME)</div>
           <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#16a34a' }}>
             ₱{stats.totalSales.toLocaleString()}
           </div>
@@ -385,7 +409,7 @@ export default function AdminDashboard() {
           gap: '24px',
         }}
       >
-        {/* Chart 1: Paid Commissions (Black) vs Costs (Red) */}
+        {/* Chart 1: Paid Commissions (Black) vs Costs (Red) with per-month Paid Money Labels */}
         <div className="card">
           <div
             style={{
@@ -402,7 +426,7 @@ export default function AdminDashboard() {
                 Paid Commissions vs. Costs
               </h2>
               <p style={{ fontSize: '0.82rem', color: '#666', margin: 0 }}>
-                Monthly income vs expenses (hover points for net breakdown)
+                Paid money & expenses per month (hover points for net breakdown)
               </p>
             </div>
             <div style={{ display: 'flex', gap: '14px', fontSize: '0.82rem', fontWeight: 600 }}>
@@ -416,7 +440,7 @@ export default function AdminDashboard() {
                     display: 'inline-block',
                   }}
                 />
-                Paid Commissions
+                Paid Money
               </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                 <span
@@ -455,7 +479,7 @@ export default function AdminDashboard() {
                       fontSize="11"
                       fill="#6b7280"
                     >
-                      ₱{val >= 1000 ? `${(val / 1000).toFixed(1)}k` : val}
+                      {formatCompactPhp(val)}
                     </text>
                   </g>
                 );
@@ -507,7 +531,7 @@ export default function AdminDashboard() {
                       x={cx - Math.max(18, plotW / monthlyData.length / 2)}
                       y={PAD.top}
                       width={Math.max(36, plotW / monthlyData.length)}
-                      height={plotH + 24}
+                      height={plotH + 38}
                       fill="transparent"
                     />
                     <circle
@@ -518,6 +542,17 @@ export default function AdminDashboard() {
                       stroke="#fff"
                       strokeWidth="1.5"
                     />
+                    <text
+                      x={cx}
+                      y={Math.max(14, cyPaid - 10)}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill="#1a1a1a"
+                    >
+                      {formatCompactPhp(d.paidRevenue)}
+                    </text>
+
                     <circle
                       cx={cx}
                       cy={cyCost}
@@ -528,13 +563,23 @@ export default function AdminDashboard() {
                     />
                     <text
                       x={cx}
-                      y={H - 12}
+                      y={H - 24}
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight={isHovered ? '700' : '400'}
                       fill={isHovered ? '#1a1a1a' : '#6b7280'}
                     >
                       {d.label}
+                    </text>
+                    <text
+                      x={cx}
+                      y={H - 9}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill="#16a34a"
+                    >
+                      {formatCompactPhp(d.paidRevenue)}
                     </text>
                   </g>
                 );
@@ -545,11 +590,11 @@ export default function AdminDashboard() {
               <div className="chart-tooltip">
                 <strong>{monthlyData[hoveredRevIdx].label}</strong>
                 <div>
-                  Paid (Black):{' '}
+                  Paid Money:{' '}
                   <strong>₱{monthlyData[hoveredRevIdx].paidRevenue.toLocaleString()}</strong>
                 </div>
                 <div style={{ color: '#fca5a5' }}>
-                  Costs (Red):{' '}
+                  Costs:{' '}
                   <strong>₱{monthlyData[hoveredRevIdx].costTotal.toLocaleString()}</strong>
                 </div>
                 <div
@@ -566,12 +611,14 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Chart 2: No. of Commissions Monthly */}
+        {/* Chart 2: No. of Commissions Monthly + Paid Money per month */}
         <div className="card">
           <div style={{ marginBottom: '10px' }}>
-            <h2 style={{ fontSize: '1.9rem', margin: 0 }}>No. of Commissions Monthly</h2>
+            <h2 style={{ fontSize: '1.9rem', margin: 0 }}>
+              Monthly Commissions & Paid Money
+            </h2>
             <p style={{ fontSize: '0.82rem', color: '#666', margin: 0 }}>
-              Total commission orders received per month
+              Order count (top) and paid money received (bottom) for each month
             </p>
           </div>
 
@@ -636,13 +683,23 @@ export default function AdminDashboard() {
                     </text>
                     <text
                       x={cx}
-                      y={H - 12}
+                      y={H - 24}
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight={isHovered ? '700' : '400'}
                       fill={isHovered ? '#1a1a1a' : '#6b7280'}
                     >
                       {d.label}
+                    </text>
+                    <text
+                      x={cx}
+                      y={H - 9}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill="#16a34a"
+                    >
+                      {formatCompactPhp(d.paidRevenue)}
                     </text>
                   </g>
                 );
@@ -655,15 +712,66 @@ export default function AdminDashboard() {
                 <div>
                   Total Commissions: <strong>{monthlyData[hoveredCountIdx].totalOrders}</strong>
                 </div>
-                <div>Paid: {monthlyData[hoveredCountIdx].paidOrders}</div>
-                <div>Unpaid: {monthlyData[hoveredCountIdx].unpaidOrders}</div>
+                <div style={{ color: '#86efac' }}>
+                  Paid Money:{' '}
+                  <strong>₱{monthlyData[hoveredCountIdx].paidRevenue.toLocaleString()}</strong>
+                </div>
+                <div>
+                  Paid: {monthlyData[hoveredCountIdx].paidOrders} • Unpaid:{' '}
+                  {monthlyData[hoveredCountIdx].unpaidOrders}
+                </div>
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Best Sellers & Top Visited Pages */}
+      {/* Exact Monthly Paid Money Breakdown Table */}
+      <div className="card">
+        <h2 style={{ fontSize: '1.9rem', marginBottom: '12px' }}>
+          Monthly Paid Money Breakdown ({monthRange} Months)
+        </h2>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <thead>
+              <tr style={{ borderBottom: '2px solid #eee' }}>
+                <th style={{ padding: '10px' }}>Month</th>
+                <th style={{ padding: '10px' }}>Orders (Paid / Unpaid)</th>
+                <th style={{ padding: '10px' }}>Paid Money</th>
+                <th style={{ padding: '10px' }}>Costs</th>
+                <th style={{ padding: '10px' }}>Net Cashflow</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...monthlyData].reverse().map((m) => (
+                <tr key={m.key} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                  <td style={{ padding: '10px', fontWeight: 700 }}>{m.label}</td>
+                  <td style={{ padding: '10px' }}>
+                    {m.totalOrders} ({m.paidOrders} paid / {m.unpaidOrders} unpaid)
+                  </td>
+                  <td style={{ padding: '10px', fontWeight: 700, color: '#16a34a' }}>
+                    ₱{m.paidRevenue.toLocaleString()}
+                  </td>
+                  <td style={{ padding: '10px', fontWeight: 600, color: '#dc2626' }}>
+                    ₱{m.costTotal.toLocaleString()}
+                  </td>
+                  <td
+                    style={{
+                      padding: '10px',
+                      fontWeight: 700,
+                      color: m.net >= 0 ? '#1a1a1a' : '#dc2626',
+                    }}
+                  >
+                    {m.net < 0 ? '-' : ''}₱{Math.abs(m.net).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Best Sellers & Top Pages */}
       <div
         style={{
           display: 'grid',
