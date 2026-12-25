@@ -49,7 +49,7 @@ body {
   background-repeat: repeat;
   background-attachment: fixed;
   line-height: 1.6;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .app-wrapper {
@@ -254,6 +254,8 @@ header {
   border-radius: 12px;
   padding: 30px;
   box-shadow: 0 5px 20px rgba(0, 0, 0, 0.05);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .form-group {
@@ -331,6 +333,11 @@ header {
   text-transform: uppercase;
   cursor: pointer;
   outline: none;
+}
+
+/* Auth / Login */
+.auth-section {
+  padding: 60px 20px;
 }
 
 /* Page Banners */
@@ -932,6 +939,12 @@ footer {
   gap: 20px;
 }
 
+.term-item > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .term-badge {
   background-color: var(--accent-color);
   color: #fff;
@@ -967,6 +980,8 @@ footer {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   padding-bottom: 12px;
@@ -1100,6 +1115,7 @@ footer {
   position: sticky;
   top: 0;
   height: 100vh;
+  align-self: flex-start;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   z-index: 200;
 }
@@ -1164,6 +1180,12 @@ footer {
   align-items: center;
 }
 
+.admin-topbar-title {
+  font-size: 1.8rem;
+  margin: 0;
+  white-space: nowrap;
+}
+
 .admin-mobile-toggle {
   display: none;
   background: var(--secondary-accent-color);
@@ -1213,6 +1235,68 @@ footer {
   background: var(--accent-color);
   border-color: var(--accent-color);
   color: #fff;
+}
+
+.admin-two-col-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 24px;
+}
+
+/* Dashboard KPI Cards */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.kpi-card {
+  background: #ffffff;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.kpi-card-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #666666;
+}
+
+.kpi-card-value {
+  font-family: 'Zuume', sans-serif;
+  font-size: 2.85rem;
+  line-height: 1.05;
+  margin: 6px 0;
+}
+
+.kpi-card-sub {
+  font-size: 0.8rem;
+  color: #666666;
+  line-height: 1.35;
+}
+
+.kpi-card.kpi-card-net {
+  background: linear-gradient(135deg, #ee3154 0%, #b91c1c 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(238, 49, 84, 0.28);
+}
+
+.kpi-card.kpi-card-net .kpi-card-label,
+.kpi-card.kpi-card-net .kpi-card-sub,
+.kpi-card.kpi-card-net .kpi-card-value {
+  color: #ffffff !important;
+}
+
+.kpi-card.kpi-card-net .kpi-card-label,
+.kpi-card.kpi-card-net .kpi-card-sub {
+  opacity: 0.92;
 }
 
 .chart-wrapper {
@@ -1341,6 +1425,12 @@ footer {
 }
 
 /* Responsive Media Queries */
+@media (max-width: 1100px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .menu-toggle {
     display: block;
@@ -1355,8 +1445,11 @@ footer {
     background-color: white;
     flex-direction: column;
     gap: 0;
-    padding: 10px 0;
-    box-shadow: 0 10px 10px rgba(0, 0, 0, 0.1);
+    padding: 12px 0;
+    border-top: 1px solid #f0f0f0;
+    max-height: calc(100vh - var(--header-height));
+    overflow-y: auto;
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
   }
 
   .nav-links.active {
@@ -1366,17 +1459,28 @@ footer {
   .nav-links li {
     width: 100%;
     text-align: center;
-    padding: 10px 0;
+    padding: 8px 16px;
+  }
+
+  .nav-links a {
+    display: inline-block;
+    padding: 6px 12px;
   }
 
   .nav-links a::after {
     display: none;
   }
 
+  .nav-logout-btn {
+    width: 100%;
+    max-width: 220px;
+    padding: 10px 14px;
+  }
+
   .hero-container {
     flex-direction: column;
     text-align: center;
-    gap: 30px;
+    gap: 28px;
   }
 
   .hero-content h1 {
@@ -1385,6 +1489,10 @@ footer {
 
   .hero-buttons {
     justify-content: center;
+  }
+
+  .hero-image {
+    transform: none;
   }
 
   .cart-grid {
@@ -1415,6 +1523,24 @@ footer {
   .admin-content-area {
     padding: 18px;
   }
+
+  .admin-topbar-btn-label {
+    display: none;
+  }
+
+  .admin-mobile-toggle,
+  .admin-storefront-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 1rem;
+  }
+
+  .admin-topbar-title {
+    font-size: 1.45rem;
+  }
 }
 
 @media (max-width: 700px) {
@@ -1425,6 +1551,7 @@ footer {
   body {
     font-size: 0.9rem;
     line-height: 1.48;
+    background-attachment: scroll;
   }
 
   .container {
@@ -1433,6 +1560,10 @@ footer {
 
   .logo {
     height: 36px;
+  }
+
+  .auth-section {
+    padding: 28px 14px;
   }
 
   .page-title-banner {
@@ -1450,12 +1581,12 @@ footer {
   }
 
   .hero {
-    padding: 32px 0;
+    padding: 28px 0;
     min-height: auto;
   }
 
   .hero-content h1 {
-    font-size: 2.75rem;
+    font-size: 2.65rem;
   }
 
   .hero-content p {
@@ -1463,9 +1594,34 @@ footer {
     margin-bottom: 20px;
   }
 
+  .hero-buttons {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .hero-buttons .btn {
+    width: 100%;
+  }
+
   .section-title,
   .portfolio-section h2 {
-    font-size: 2.6rem;
+    font-size: 2.5rem;
+  }
+
+  .portfolio-section {
+    padding: 32px 0;
+  }
+
+  .portfolio-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+
+  .portfolio-overlay-tag {
+    bottom: 6px;
+    left: 6px;
+    padding: 3px 8px;
+    font-size: 0.7rem;
   }
 
   .section-subtitle {
@@ -1511,7 +1667,6 @@ footer {
     font-size: 0.88rem;
   }
 
-  /* Cart Mobile Enhancements */
   .cart-section {
     padding: 4px 0 44px;
   }
@@ -1561,15 +1716,17 @@ footer {
   .term-item {
     flex-direction: column;
     text-align: center;
-    padding: 18px 16px;
+    padding: 18px 14px;
+    gap: 10px;
   }
 
   .step-badge,
   .term-badge {
     margin-right: 0;
-    margin-bottom: 10px;
-    min-width: 100%;
-    font-size: 1.4rem;
+    margin-bottom: 6px;
+    min-width: 0;
+    width: 100%;
+    font-size: 1.35rem;
     padding: 8px 14px;
   }
 
@@ -1578,16 +1735,29 @@ footer {
   }
 
   .terms-card {
-    padding: 20px 16px;
+    padding: 20px 14px;
   }
 
   .terms-title {
-    font-size: 2.2rem;
+    font-size: 2.1rem;
+  }
+
+  .fee-card {
+    padding: 18px 16px;
+  }
+
+  .fee-price {
+    font-size: 2.25rem;
+  }
+
+  .revision-definitions {
+    padding: 16px;
+    gap: 18px;
   }
 
   .product-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    gap: 12px;
   }
 
   .product-card {
@@ -1612,15 +1782,31 @@ footer {
 
   .product-bottom {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .product-bottom > div {
+    display: flex;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .product-bottom > div .btn-small {
+    flex: 1;
+    justify-content: center;
   }
 
   .product-price {
-    font-size: 3rem;
+    font-size: 1.45rem;
   }
 
   .modal-overlay {
-    padding: 12px;
+    padding: 10px;
+  }
+
+  .modal-box {
+    max-height: 92vh;
   }
 
   .modal-header {
@@ -1628,7 +1814,7 @@ footer {
   }
 
   .modal-header h2 {
-    font-size: 1.55rem !important;
+    font-size: 1.5rem !important;
   }
 
   .modal-body {
@@ -1658,6 +1844,34 @@ footer {
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kpi-card {
+    padding: 14px 12px;
+    border-radius: 10px;
+  }
+
+  .kpi-card-label {
+    font-size: 0.68rem;
+  }
+
+  .kpi-card-value {
+    font-size: 2.05rem;
+    margin: 4px 0;
+  }
+
+  .kpi-card-sub {
+    font-size: 0.72rem;
+  }
+
+  .admin-two-col-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1666,7 +1880,7 @@ footer {
   }
 
   .hero-content h1 {
-    font-size: 2.4rem;
+    font-size: 2.35rem;
   }
 
   .pricing-toolbar {
@@ -1685,6 +1899,16 @@ footer {
 
   .product-grid {
     grid-template-columns: 1fr;
+  }
+
+  .product-bottom {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .product-bottom > div {
+    width: auto;
   }
 }
 
@@ -1705,38 +1929,4 @@ footer {
     padding: 24px !important;
     box-shadow: none !important;
   }
-}
-
-.kpi-card {
-  background: #fff;
-  padding: 22px;
-  border-radius: 12px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-}
-
-.kpi-card-label {
-  font-size: 0.82rem;
-  color: #666;
-}
-
-.kpi-card-sub {
-  font-size: 0.82rem;
-  color: #666;
-}
-
-.kpi-card-net {
-  background: linear-gradient(135deg, #ee3154 0%, #b91c1c 100%);
-  color: #ffffff;
-  box-shadow: 0 8px 22px rgba(238, 49, 84, 0.28);
-}
-
-.kpi-card-net .kpi-card-label,
-.kpi-card-net .kpi-card-sub,
-.kpi-card-net .kpi-card-value {
-  color: #ffffff !important;
-}
-
-.kpi-card-net .kpi-card-label,
-.kpi-card-net .kpi-card-sub {
-  opacity: 0.92;
 }

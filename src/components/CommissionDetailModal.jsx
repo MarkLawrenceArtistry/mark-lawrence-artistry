@@ -1,5 +1,8 @@
+import { getDeadlineMeta } from '../lib/dateUtils';
+
 export default function CommissionDetailModal({ commission, onClose, onOpenReceipt }) {
   if (!commission) return null;
+  const dl = getDeadlineMeta(commission.deadline, commission.work_status);
 
   const items =
     Array.isArray(commission.items) && commission.items.length > 0
@@ -73,6 +76,21 @@ export default function CommissionDetailModal({ commission, onClose, onOpenRecei
               <div style={{ fontSize: '0.82rem', color: '#666', marginTop: '6px' }}>
                 Method: {commission.payment_method}
               </div>
+              <div style={{ fontSize: '0.82rem', color: '#666', marginTop: '4px' }}>
+                Deadline:{' '}
+                {dl ? (
+                    <>
+                    <strong>{dl.formatted}</strong>{' '}
+                    {!dl.isDone && (
+                        <span className="status-pill" style={{ ...dl.badgeStyle, marginLeft: '4px' }}>
+                        {dl.label}
+                        </span>
+                    )}
+                    </>
+                ) : (
+                    'Not set'
+                )}
+                </div>
             </div>
 
             <div>

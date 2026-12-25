@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import CommissionDetailModal from '../components/CommissionDetailModal';
 import CommissionReceiptModal from '../components/CommissionReceiptModal';
+import { getDeadlineMeta } from '../lib/dateUtils';
 
 export default function AccountPage() {
   const { user, profile, isAdmin, refreshProfile, signOut } = useAuth();
@@ -190,7 +191,7 @@ export default function AccountPage() {
               onSubmit={handleUpdateProfile}
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
                 gap: '16px',
               }}
             >
@@ -257,7 +258,7 @@ export default function AccountPage() {
               onSubmit={handleChangePassword}
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
                 gap: '16px',
               }}
             >
@@ -301,63 +302,81 @@ export default function AccountPage() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                   <thead>
-                    <tr style={{ borderBottom: '2px solid #eee' }}>
-                      <th style={{ padding: '12px 8px' }}>Date</th>
-                      <th style={{ padding: '12px 8px' }}>Details</th>
-                      <th style={{ padding: '12px 8px' }}>Total</th>
-                      <th style={{ padding: '12px 8px' }}>Payment</th>
-                      <th style={{ padding: '12px 8px' }}>Work Status</th>
-                      <th style={{ padding: '12px 8px' }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {commissions.map((order) => (
-                      <tr key={order.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                        <td style={{ padding: '12px 8px', fontSize: '0.9rem' }}>
-                          {new Date(order.created_at).toLocaleDateString()}
-                        </td>
-                        <td style={{ padding: '12px 8px' }}>
-                          <strong>{order.tag}</strong>
-                          <div style={{ fontSize: '0.85rem', color: '#666' }}>
-                            {order.description}
-                          </div>
-                        </td>
-                        <td style={{ padding: '12px 8px', fontWeight: 'bold' }}>
-                          ₱{Number(order.total_amount).toLocaleString()}
-                        </td>
-                        <td style={{ padding: '12px 8px' }}>
-                          <span className={`status-pill status-${order.payment_status}`}>
-                            {order.payment_status}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 8px' }}>
-                          <span className={`status-pill status-${order.work_status}`}>
-                            {order.work_status.replace('_', ' ')}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 8px', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', gap: '6px' }}>
-                            <button
-                            type="button"
-                            className="icon-btn"
-                            title="View Details"
-                            onClick={() => setDetailOrder(order)}
-                            >
-                            <i className="fa-solid fa-eye"></i>
-                            </button>
-                            <button
-                            type="button"
-                            className="icon-btn accent"
-                            title="View / Export Receipt"
-                            onClick={() => setReceiptOrder(order)}
-                            >
-                            <i className="fa-solid fa-receipt"></i> Receipt
-                            </button>
-                        </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
+  <tr style={{ borderBottom: '2px solid #eee' }}>
+    <th style={{ padding: '12px 8px' }}>Date</th>
+    <th style={{ padding: '12px 8px' }}>Details</th>
+    <th style={{ padding: '12px 8px' }}>Deadline</th>
+    <th style={{ padding: '12px 8px' }}>Total</th>
+    <th style={{ padding: '12px 8px' }}>Payment</th>
+    <th style={{ padding: '12px 8px' }}>Work Status</th>
+    <th style={{ padding: '12px 8px' }}>Actions</th>
+  </tr>
+</thead>
+<tbody>
+  {commissions.map((order) => {
+    const dl = getDeadlineMeta(order.deadline, order.work_status);
+    return (
+      <tr key={order.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+        <td style={{ padding: '12px 8px', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
+          {new Date(order.created_at).toLocaleDateString()}
+        </td>
+        <td style={{ padding: '12px 8px', minWidth: '180px' }}>
+          <strong>{order.tag}</strong>
+          <div style={{ fontSize: '0.85rem', color: '#666' }}>
+            {order.description}
+          </div>
+        </td>
+        <td style={{ padding: '12px 8px', whiteSpace: 'nowrap' }}>
+          {dl ? (
+            <div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>{dl.formatted}</div>
+              {!dl.isDone && (
+                <span className="status-pill" style={{ ...dl.badgeStyle, marginTop: '4px' }}>
+                  {dl.label}
+                </span>
+              )}
+            </div>
+          ) : (
+            <span style={{ color: '#9ca3af' }}>—</span>
+          )}
+        </td>
+        <td style={{ padding: '12px 8px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+          ₱{Number(order.total_amount).toLocaleString()}
+        </td>
+        <td style={{ padding: '12px 8px' }}>
+          <span className={`status-pill status-${order.payment_status}`}>
+            {order.payment_status}
+          </span>
+        </td>
+        <td style={{ padding: '12px 8px' }}>
+          <span className={`status-pill status-${order.work_status}`}>
+            {order.work_status.replace('_', ' ')}
+          </span>
+        </td>
+        <td style={{ padding: '12px 8px', whiteSpace: 'nowrap' }}>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              type="button"
+              className="icon-btn"
+              title="View Details"
+              onClick={() => setDetailOrder(order)}
+            >
+              <i className="fa-solid fa-eye"></i>
+            </button>
+            <button
+              type="button"
+              className="icon-btn accent"
+              title="View / Export Receipt"
+              onClick={() => setReceiptOrder(order)}
+            >
+              <i className="fa-solid fa-receipt"></i> Receipt
+            </button>
+          </div>
+        </td>
+      </tr>
+    );
+  })}
+</tbody>
                 </table>
               </div>
             )}

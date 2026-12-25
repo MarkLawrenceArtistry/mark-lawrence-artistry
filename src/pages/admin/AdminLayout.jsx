@@ -130,18 +130,27 @@ export default function AdminLayout() {
 
       <div className="admin-main">
         <div className="admin-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
             <button
               type="button"
               className="admin-mobile-toggle"
               onClick={() => setSidebarOpen(true)}
+              aria-label="Open Menu"
+              title="Menu"
             >
-              <i className="fa-solid fa-bars"></i> Menu
+              <i className="fa-solid fa-bars"></i>
+              <span className="admin-topbar-btn-label">Menu</span>
             </button>
-            <h2 style={{ fontSize: '1.8rem', margin: 0 }}>Admin Workspace</h2>
+            <h2 className="admin-topbar-title">Admin Workspace</h2>
           </div>
-          <Link to="/" className="btn-small">
-            <i className="fa-solid fa-arrow-up-right-from-square"></i> Storefront
+          <Link
+            to="/"
+            className="btn-small admin-storefront-btn"
+            aria-label="View Storefront"
+            title="Storefront"
+          >
+            <i className="fa-solid fa-arrow-up-right-from-square"></i>
+            <span className="admin-topbar-btn-label">Storefront</span>
           </Link>
         </div>
 

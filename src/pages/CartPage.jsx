@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { formatDeadlineDate, getLocalTodayStr } from '../lib/dateUtils';
 
 export default function CartPage() {
   const { cart, updateQuantity, removeFromCart, clearCart, cartTotal } = useCart();
@@ -72,7 +73,7 @@ export default function CartPage() {
       `4. Preferred Color Theme (1-2 colors): ${brief.colors.trim() || 'N/A'}`,
       `5. Pilot Service Features: ${brief.pilotFeatures.trim() || 'N/A'}`,
       `6. Call-to-Action (CTA): ${brief.cta.trim() || 'Message us now!'}`,
-      `7. Deadline (Min. 1 Day): ${brief.deadline.trim() || 'N/A'}`,
+      `7. Deadline (Min. 1 Day): ${formatDeadlineDate(brief.deadline) || 'N/A'}`,
       `8. Contact Details / Other Accounts (on design): ${brief.contactDetails.trim() || 'N/A'}`,
       `9. Other Requests:\n${brief.otherRequests.trim() || '- None'}`,
     ].join('\n');
@@ -92,7 +93,6 @@ export default function CartPage() {
         quantity: item.quantity,
       }));
 
-      // 1. Insert unpaid commission into Supabase
       const { data: commission, error: insertError } = await supabase
         .from('commissions')
         .insert({
@@ -105,6 +105,7 @@ export default function CartPage() {
           tag: primaryTag,
           items: formattedItems,
           total_amount: cartTotal,
+          deadline: brief.deadline || null,
           payment_method: 'GCash via Facebook',
           payment_status: 'unpaid',
           work_status: 'pending',
@@ -115,7 +116,6 @@ export default function CartPage() {
 
       if (insertError) throw insertError;
 
-      // 2. Notify Admin via Brevo API route
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -167,6 +167,12 @@ export default function CartPage() {
                 <strong>Total Amount:</strong> ₱
                 {Number(submittedOrder.total_amount).toLocaleString()}
               </p>
+              {submittedOrder.deadline && (
+                <p>
+                  <strong>Target Deadline:</strong>{' '}
+                  {formatDeadlineDate(submittedOrder.deadline)}
+                </p>
+              )}
               <p>
                 <strong>Payment Method:</strong> Pay via GCash (Handled on Facebook)
               </p>
@@ -398,9 +404,9 @@ export default function CartPage() {
                       <div className="form-group">
                         <label>7. Preferred Deadline * (Minimum 1 day)</label>
                         <input
-                          type="text"
+                          type="date"
                           className="form-control"
-                          placeholder="e.g. Nov 25, 2026 / 2 days"
+                          min={getLocalTodayStr()}
                           value={brief.deadline}
                           onChange={(e) => setBrief({ ...brief, deadline: e.target.value })}
                           required

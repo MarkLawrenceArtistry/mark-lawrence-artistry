@@ -73,6 +73,7 @@ export default async function handler(req, res) {
         <p><strong>Contact #:</strong> ${commission.client_contact}</p>
         <p><strong>Facebook Name/Link:</strong> ${commission.fb_name || 'Not provided'}</p>
         <p><strong>Payment Method:</strong> ${commission.payment_method} (Status: <strong>${commission.payment_status.toUpperCase()}</strong>)</p>
+        <p><strong>Target Deadline:</strong> ${commission.deadline || 'Not specified'}</p>
         <hr style="border: none; border-top: 1px solid #ddd; margin: 16px 0;" />
         <p><strong>Ordered Items:</strong></p>
         <ul>${itemsListHtml || `<li>${commission.tag}</li>`}</ul>

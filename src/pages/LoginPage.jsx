@@ -86,7 +86,7 @@ export default function LoginPage() {
   
 
   return (
-    <section style={{ padding: '60px 20px' }}>
+    <section className="auth-section">
       <div className="container" style={{ maxWidth: '500px' }}>
         <div className="card">
           <div style={{ display: 'flex', gap: '10px', marginBottom: '25px' }}>

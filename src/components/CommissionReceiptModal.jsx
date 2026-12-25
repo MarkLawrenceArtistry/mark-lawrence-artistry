@@ -1,3 +1,5 @@
+import { formatDeadlineDate } from '../lib/dateUtils';
+
 export default function CommissionReceiptModal({ commission, onClose }) {
   if (!commission) return null;
 
@@ -54,6 +56,9 @@ export default function CommissionReceiptModal({ commission, onClose }) {
     ctx.fillStyle = '#555555';
     ctx.fillText(`Date: ${dateStr}`, 40, 185);
     ctx.fillText(`Payment Method: ${commission.payment_method || 'GCash via Facebook'}`, 40, 208);
+    if (commission.deadline) {
+  ctx.fillText(`Target Deadline: ${formatDeadlineDate(commission.deadline)}`, 40, 231);
+}
 
     ctx.fillStyle = '#1a1a1a';
     ctx.font = 'bold 15px Arial';
@@ -174,6 +179,12 @@ export default function CommissionReceiptModal({ commission, onClose }) {
                 Receipt #: <strong>{receiptNo}</strong>
                 <br />
                 Date: {dateStr}
+                {commission.deadline && (
+  <>
+    <br />
+    Target Deadline: <strong>{formatDeadlineDate(commission.deadline)}</strong>
+  </>
+)}
               </div>
             </div>
 

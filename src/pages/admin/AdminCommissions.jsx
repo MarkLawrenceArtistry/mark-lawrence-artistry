@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { getDeadlineMeta } from '../../lib/dateUtils';
 import CommissionDetailModal from '../../components/CommissionDetailModal';
 import CommissionReceiptModal from '../../components/CommissionReceiptModal';
 import Pagination from '../../components/Pagination';
@@ -17,6 +18,7 @@ const EMPTY_FORM = {
   tag: '',
   description: '',
   total_amount: '',
+  deadline: '',
   payment_status: 'paid',
   work_status: 'pending',
 };
@@ -57,14 +59,13 @@ export default function AdminCommissions() {
   const [detailOrder, setDetailOrder] = useState(null);
   const [receiptOrder, setReceiptOrder] = useState(null);
 
-  // Filters (hidden by default)
   const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState('');
   const [filterPayment, setFilterPayment] = useState('all');
+  const [filterDeadline, setFilterDeadline] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -92,7 +93,7 @@ export default function AdminCommissions() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, filterPayment, startDate, endDate]);
+  }, [search, filterPayment, filterDeadline, startDate, endDate]);
 
   const openNewModal = () => {
     setForm(EMPTY_FORM);
@@ -121,6 +122,7 @@ export default function AdminCommissions() {
       tag: c.tag || '',
       description: c.description || '',
       total_amount: c.total_amount || 0,
+      deadline: c.deadline || '',
       payment_status: c.payment_status,
       work_status: c.work_status,
     });
@@ -222,6 +224,7 @@ export default function AdminCommissions() {
         tag: form.tag.trim() || 'Custom',
         description: form.description.trim(),
         total_amount: Number(form.total_amount) || 0,
+        deadline: form.deadline || null,
         payment_status: form.payment_status,
         work_status: form.work_status,
         updated_at: new Date().toISOString(),
@@ -280,12 +283,24 @@ export default function AdminCommissions() {
     const matchesStart = !startDate || (rowDate && rowDate >= startDate);
     const matchesEnd = !endDate || (rowDate && rowDate <= endDate);
 
-    return matchesPayment && matchesSearch && matchesStart && matchesEnd;
+    let matchesDeadline = true;
+    if (filterDeadline !== 'all') {
+      const dl = getDeadlineMeta(c.deadline, c.work_status);
+      if (filterDeadline === 'none') matchesDeadline = !c.deadline;
+      else if (filterDeadline === 'overdue') matchesDeadline = !!dl && !dl.isDone && dl.urgency === 'overdue';
+      else if (filterDeadline === 'today') matchesDeadline = !!dl && !dl.isDone && dl.urgency === 'today';
+      else if (filterDeadline === 'soon')
+        matchesDeadline = !!dl && !dl.isDone && (dl.urgency === 'today' || dl.urgency === 'soon');
+      else if (filterDeadline === 'upcoming') matchesDeadline = !!dl && !dl.isDone && dl.diffDays >= 0;
+    }
+
+    return matchesPayment && matchesSearch && matchesStart && matchesEnd && matchesDeadline;
   });
 
   const activeFilterCount =
     (search ? 1 : 0) +
     (filterPayment !== 'all' ? 1 : 0) +
+    (filterDeadline !== 'all' ? 1 : 0) +
     (startDate ? 1 : 0) +
     (endDate ? 1 : 0);
 
@@ -334,7 +349,6 @@ export default function AdminCommissions() {
         </div>
       </div>
 
-      {/* Collapsible Filters Toolbar (hidden by default) */}
       {showFilters && (
         <div
           style={{
@@ -350,14 +364,7 @@ export default function AdminCommissions() {
           }}
         >
           <div style={{ flex: '1 1 200px' }}>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                marginBottom: '4px',
-              }}
-            >
+            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '4px' }}>
               Search
             </label>
             <input
@@ -370,14 +377,7 @@ export default function AdminCommissions() {
           </div>
 
           <div style={{ flex: '0 1 150px' }}>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                marginBottom: '4px',
-              }}
-            >
+            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '4px' }}>
               Payment Status
             </label>
             <select
@@ -392,15 +392,26 @@ export default function AdminCommissions() {
             </select>
           </div>
 
-          <div style={{ flex: '0 1 155px' }}>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                marginBottom: '4px',
-              }}
+          <div style={{ flex: '0 1 165px' }}>
+            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '4px' }}>
+              Deadline
+            </label>
+            <select
+              className="form-control"
+              value={filterDeadline}
+              onChange={(e) => setFilterDeadline(e.target.value)}
             >
+              <option value="all">All Deadlines</option>
+              <option value="overdue">Overdue</option>
+              <option value="today">Due Today</option>
+              <option value="soon">Due in 3 Days</option>
+              <option value="upcoming">Upcoming Active</option>
+              <option value="none">No Deadline</option>
+            </select>
+          </div>
+
+          <div style={{ flex: '0 1 155px' }}>
+            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '4px' }}>
               Start Date
             </label>
             <input
@@ -412,14 +423,7 @@ export default function AdminCommissions() {
           </div>
 
           <div style={{ flex: '0 1 155px' }}>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                marginBottom: '4px',
-              }}
-            >
+            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '4px' }}>
               End Date
             </label>
             <input
@@ -438,6 +442,7 @@ export default function AdminCommissions() {
               onClick={() => {
                 setSearch('');
                 setFilterPayment('all');
+                setFilterDeadline('all');
                 setStartDate('');
                 setEndDate('');
               }}
@@ -455,6 +460,7 @@ export default function AdminCommissions() {
               <th style={{ padding: '10px' }}>Date</th>
               <th style={{ padding: '10px' }}>Client</th>
               <th style={{ padding: '10px' }}>Tag</th>
+              <th style={{ padding: '10px' }}>Deadline</th>
               <th style={{ padding: '10px' }}>Sale</th>
               <th style={{ padding: '10px' }}>Payment</th>
               <th style={{ padding: '10px' }}>Work</th>
@@ -464,7 +470,7 @@ export default function AdminCommissions() {
           <tbody>
             {paginated.length === 0 ? (
               <tr>
-                <td colSpan="7" style={{ padding: '24px', textAlign: 'center', color: '#666' }}>
+                <td colSpan="8" style={{ padding: '24px', textAlign: 'center', color: '#666' }}>
                   No commissions match your current filters.
                 </td>
               </tr>
@@ -474,6 +480,7 @@ export default function AdminCommissions() {
                   PAYMENT_STATUS_STYLES[c.payment_status] || PAYMENT_STATUS_STYLES.unpaid;
                 const workStyle =
                   WORK_STATUS_STYLES[c.work_status] || WORK_STATUS_STYLES.pending;
+                const dl = getDeadlineMeta(c.deadline, c.work_status);
 
                 return (
                   <tr
@@ -506,6 +513,25 @@ export default function AdminCommissions() {
                       >
                         {c.tag}
                       </span>
+                    </td>
+                    <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                      {dl ? (
+                        <div>
+                          <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+                            {dl.formatted}
+                          </div>
+                          {!dl.isDone && (
+                            <span
+                              className="status-pill"
+                              style={{ ...dl.badgeStyle, marginTop: '3px', fontSize: '0.7rem' }}
+                            >
+                              {dl.label}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span style={{ color: '#9ca3af' }}>—</span>
+                      )}
                     </td>
                     <td style={{ padding: '10px', fontWeight: 600 }}>
                       ₱{Number(c.total_amount).toLocaleString()}
@@ -599,7 +625,6 @@ export default function AdminCommissions() {
         onPageSizeChange={setPageSize}
       />
 
-      {/* Locked Commission Form Modal */}
       {formModalOpen && (
         <div className="modal-overlay">
           <div className="modal-box wide">
@@ -721,6 +746,16 @@ export default function AdminCommissions() {
                     value={form.total_amount}
                     onChange={(e) => setForm({ ...form, total_amount: e.target.value })}
                     required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Deadline</label>
+                  <input
+                    type="date"
+                    className="form-control"
+                    value={form.deadline}
+                    onChange={(e) => setForm({ ...form, deadline: e.target.value })}
                   />
                 </div>
 

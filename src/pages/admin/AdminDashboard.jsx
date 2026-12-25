@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { getDeadlineMeta } from '../../lib/dateUtils';
 
 function toLocalMonthKey(dateInput) {
   const d = new Date(dateInput);
@@ -55,6 +56,11 @@ export default function AdminDashboard() {
     paidCount: 0,
     unpaidCount: 0,
     costsCount: 0,
+    overdueCount: 0,
+    dueTodayCount: 0,
+    dueSoonCount: 0,
+    activeDeadlineCount: 0,
+    upcomingDeadlines: [],
     bestSellers: [],
     recentOrders: [],
   });
@@ -118,11 +124,25 @@ export default function AdminDashboard() {
       let thisMonthPaidCount = 0;
       let thisMonthUnpaidCount = 0;
       let thisMonthPaidValue = 0;
+      let overdueCount = 0;
+      let dueTodayCount = 0;
+      let dueSoonCount = 0;
+      const upcomingDeadlinesList = [];
       const sellerMap = {};
 
       orders.forEach((order) => {
         const amt = Number(order.total_amount) || 0;
         const orderMonth = toLocalMonthKey(order.created_at);
+
+        if (order.deadline) {
+          const dl = getDeadlineMeta(order.deadline, order.work_status);
+          if (dl && !dl.isDone) {
+            upcomingDeadlinesList.push({ ...order, dl });
+            if (dl.urgency === 'overdue') overdueCount += 1;
+            else if (dl.urgency === 'today') dueTodayCount += 1;
+            else if (dl.urgency === 'soon') dueSoonCount += 1;
+          }
+        }
 
         if (orderMonth === currentMonthKey) {
           thisMonthCount += 1;
@@ -158,6 +178,8 @@ export default function AdminDashboard() {
         }
       });
 
+      upcomingDeadlinesList.sort((a, b) => a.deadline.localeCompare(b.deadline));
+
       let totalCosts = 0;
       let thisMonthCosts = 0;
       expenses.forEach((exp) => {
@@ -189,6 +211,11 @@ export default function AdminDashboard() {
         paidCount,
         unpaidCount,
         costsCount: expenses.length,
+        overdueCount,
+        dueTodayCount,
+        dueSoonCount,
+        activeDeadlineCount: upcomingDeadlinesList.length,
+        upcomingDeadlines: upcomingDeadlinesList.slice(0, 6),
         bestSellers,
         recentOrders: orders.slice(0, 6),
       });
@@ -278,23 +305,21 @@ export default function AdminDashboard() {
 
   const maxSellerQty = stats.bestSellers[0]?.qty || 1;
   const thisMonthNet = stats.thisMonthPaidValue - stats.thisMonthCosts;
+  const urgentDeadlineCount = stats.overdueCount + stats.dueTodayCount + stats.dueSoonCount;
+  const deadlineColor =
+    stats.overdueCount > 0
+      ? '#dc2626'
+      : stats.dueTodayCount > 0 || stats.dueSoonCount > 0
+      ? '#d97706'
+      : '#16a34a';
 
   return (
-    <div style={{ display: 'grid', gap: '28px' }}>
-      {/* KPI Grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: '18px',
-        }}
-      >
+    <div style={{ display: 'grid', gap: '24px' }}>
+      {/* KPI Cards */}
+      <div className="kpi-grid">
         <div className="kpi-card kpi-card-net">
-          <div className="kpi-card-label">TOTAL MONEY I HAVE (NET)</div>
-          <div
-            className="kpi-card-value"
-            style={{ fontFamily: 'Zuume', fontSize: '3rem' }}
-          >
+          <div className="kpi-card-label">TOTAL MONEY (NET)</div>
+          <div className="kpi-card-value">
             {stats.netMoney < 0 ? '-' : ''}₱{Math.abs(stats.netMoney).toLocaleString()}
           </div>
           <div className="kpi-card-sub">
@@ -302,20 +327,30 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="kpi-card" style={{ borderTop: '4px solid #16a34a' }}>
-          <div className="kpi-card-label">TOTAL PAID THIS MONTH</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#16a34a' }}>
-            ₱{stats.thisMonthPaidValue.toLocaleString()}
+        <div className="kpi-card" style={{ borderTop: `4px solid ${deadlineColor}` }}>
+          <div className="kpi-card-label">DEADLINES (≤3D)</div>
+          <div className="kpi-card-value" style={{ color: deadlineColor }}>
+            {urgentDeadlineCount}
           </div>
           <div className="kpi-card-sub">
-            {stats.thisMonthPaidCount} paid order(s) • Net:{' '}
-            {thisMonthNet < 0 ? '-' : ''}₱{Math.abs(thisMonthNet).toLocaleString()}
+            {stats.overdueCount} overdue • {stats.dueTodayCount} today • {stats.dueSoonCount} in 3d ({stats.activeDeadlineCount} active)
           </div>
         </div>
 
-        <div className="kpi-card">
-          <div className="kpi-card-label">COMMISSIONS THIS MONTH</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: 'var(--dark-text)' }}>
+        <div className="kpi-card" style={{ borderTop: '4px solid #16a34a' }}>
+          <div className="kpi-card-label">PAID THIS MONTH</div>
+          <div className="kpi-card-value" style={{ color: '#16a34a' }}>
+            ₱{stats.thisMonthPaidValue.toLocaleString()}
+          </div>
+          <div className="kpi-card-sub">
+            {stats.thisMonthPaidCount} paid • Net: {thisMonthNet < 0 ? '-' : ''}₱
+            {Math.abs(thisMonthNet).toLocaleString()}
+          </div>
+        </div>
+
+        <div className="kpi-card" style={{ borderTop: '4px solid #2b2b2b' }}>
+          <div className="kpi-card-label">MONTH ORDERS</div>
+          <div className="kpi-card-value" style={{ color: 'var(--dark-text)' }}>
             {stats.thisMonthCount}
           </div>
           <div className="kpi-card-sub">
@@ -323,39 +358,35 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="kpi-card">
-          <div className="kpi-card-label">TOTAL PAID SALES (ALL TIME)</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#16a34a' }}>
+        <div className="kpi-card" style={{ borderTop: '4px solid #16a34a' }}>
+          <div className="kpi-card-label">ALL-TIME SALES</div>
+          <div className="kpi-card-value" style={{ color: '#16a34a' }}>
             ₱{stats.totalSales.toLocaleString()}
           </div>
-          <div className="kpi-card-sub">
-            {stats.paidCount} paid commission(s)
-          </div>
+          <div className="kpi-card-sub">{stats.paidCount} paid commission(s)</div>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-card" style={{ borderTop: '4px solid #dc2626' }}>
           <div className="kpi-card-label">TOTAL COSTS</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#dc2626' }}>
+          <div className="kpi-card-value" style={{ color: '#dc2626' }}>
             ₱{stats.totalCosts.toLocaleString()}
           </div>
           <div className="kpi-card-sub">
-            {stats.costsCount} expense(s) • ₱{stats.thisMonthCosts.toLocaleString()} this month
+            {stats.costsCount} expense(s) • ₱{stats.thisMonthCosts.toLocaleString()} mo
           </div>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-card" style={{ borderTop: '4px solid #d97706' }}>
           <div className="kpi-card-label">UNPAID / PENDING</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: '#d97706' }}>
+          <div className="kpi-card-value" style={{ color: '#d97706' }}>
             ₱{stats.unpaidValue.toLocaleString()}
           </div>
-          <div className="kpi-card-sub">
-            {stats.unpaidCount} awaiting GCash
-          </div>
+          <div className="kpi-card-sub">{stats.unpaidCount} awaiting GCash</div>
         </div>
 
-        <div className="kpi-card">
+        <div className="kpi-card" style={{ borderTop: '4px solid var(--accent-color)' }}>
           <div className="kpi-card-label">PAGE VISITS</div>
-          <div style={{ fontFamily: 'Zuume', fontSize: '3rem', color: 'var(--accent-color)' }}>
+          <div className="kpi-card-value" style={{ color: 'var(--accent-color)' }}>
             {stats.totalVisits.toLocaleString()}
           </div>
           <div className="kpi-card-sub">
@@ -364,7 +395,64 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Month Range Toggle */}
+      {/* Upcoming & Overdue Deadlines */}
+      <div className="card">
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '10px',
+            flexWrap: 'wrap',
+            marginBottom: '15px',
+          }}
+        >
+          <h2 style={{ fontSize: '2rem', margin: 0 }}>Upcoming & Overdue Deadlines</h2>
+          <Link to="/admin/commissions" className="btn-small">
+            Manage Deadlines
+          </Link>
+        </div>
+
+        {stats.upcomingDeadlines.length === 0 ? (
+          <p style={{ color: '#666' }}>No active commissions with deadlines.</p>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid #eee' }}>
+                  <th style={{ padding: '10px' }}>Deadline</th>
+                  <th style={{ padding: '10px' }}>Urgency</th>
+                  <th style={{ padding: '10px' }}>Client</th>
+                  <th style={{ padding: '10px' }}>Tag</th>
+                  <th style={{ padding: '10px' }}>Work</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.upcomingDeadlines.map((o) => (
+                  <tr key={o.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                    <td style={{ padding: '10px', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {o.dl.formatted}
+                    </td>
+                    <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                      <span className="status-pill" style={o.dl.badgeStyle}>
+                        {o.dl.label}
+                      </span>
+                    </td>
+                    <td style={{ padding: '10px' }}>{o.client_name}</td>
+                    <td style={{ padding: '10px' }}>{o.tag}</td>
+                    <td style={{ padding: '10px' }}>
+                      <span className={`status-pill status-${o.work_status}`}>
+                        {o.work_status.replace('_', ' ')}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       <div
         style={{
           display: 'flex',
@@ -401,15 +489,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Charts Grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-          gap: '24px',
-        }}
-      >
-        {/* Chart 1: Paid Commissions (Black) vs Costs (Red) with per-month Paid Money Labels */}
+      <div className="admin-two-col-grid">
         <div className="card">
           <div
             style={{
@@ -611,7 +691,6 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Chart 2: No. of Commissions Monthly + Paid Money per month */}
         <div className="card">
           <div style={{ marginBottom: '10px' }}>
             <h2 style={{ fontSize: '1.9rem', margin: 0 }}>
@@ -726,7 +805,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Exact Monthly Paid Money Breakdown Table */}
       <div className="card">
         <h2 style={{ fontSize: '1.9rem', marginBottom: '12px' }}>
           Monthly Paid Money Breakdown ({monthRange} Months)
@@ -771,14 +849,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Best Sellers & Top Pages */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: '24px',
-        }}
-      >
+      <div className="admin-two-col-grid">
         <div className="card">
           <h2 style={{ fontSize: '2rem', marginBottom: '15px' }}>
             Best Sellers (Most Sold)
@@ -797,12 +868,13 @@ export default function AdminDashboard() {
                       justifyContent: 'space-between',
                       fontSize: '0.92rem',
                       marginBottom: '4px',
+                      gap: '8px',
                     }}
                   >
                     <span>
                       <strong>#{idx + 1}</strong> {item.name}
                     </span>
-                    <span>
+                    <span style={{ whiteSpace: 'nowrap' }}>
                       <strong>{item.qty}</strong> sold • ₱{item.revenue.toLocaleString()}
                     </span>
                   </div>
@@ -854,7 +926,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Recent Commissions */}
       <div className="card">
         <div
           style={{
@@ -879,31 +950,45 @@ export default function AdminDashboard() {
                 <tr style={{ borderBottom: '2px solid #eee' }}>
                   <th style={{ padding: '10px' }}>Client</th>
                   <th style={{ padding: '10px' }}>Tag</th>
+                  <th style={{ padding: '10px' }}>Deadline</th>
                   <th style={{ padding: '10px' }}>Amount</th>
                   <th style={{ padding: '10px' }}>Payment</th>
                   <th style={{ padding: '10px' }}>Work</th>
                 </tr>
               </thead>
               <tbody>
-                {stats.recentOrders.map((o) => (
-                  <tr key={o.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
-                    <td style={{ padding: '10px' }}>{o.client_name}</td>
-                    <td style={{ padding: '10px' }}>{o.tag}</td>
-                    <td style={{ padding: '10px', fontWeight: 'bold' }}>
-                      ₱{Number(o.total_amount).toLocaleString()}
-                    </td>
-                    <td style={{ padding: '10px' }}>
-                      <span className={`status-pill status-${o.payment_status}`}>
-                        {o.payment_status}
-                      </span>
-                    </td>
-                    <td style={{ padding: '10px' }}>
-                      <span className={`status-pill status-${o.work_status}`}>
-                        {o.work_status.replace('_', ' ')}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {stats.recentOrders.map((o) => {
+                  const dl = getDeadlineMeta(o.deadline, o.work_status);
+                  return (
+                    <tr key={o.id} style={{ borderBottom: '1px solid #f0f0f0' }}>
+                      <td style={{ padding: '10px' }}>{o.client_name}</td>
+                      <td style={{ padding: '10px' }}>{o.tag}</td>
+                      <td style={{ padding: '10px', whiteSpace: 'nowrap' }}>
+                        {dl ? (
+                          <span className="status-pill" style={dl.badgeStyle}>
+                            {dl.formatted}
+                            {!dl.isDone ? ` • ${dl.label}` : ''}
+                          </span>
+                        ) : (
+                          <span style={{ color: '#9ca3af' }}>—</span>
+                        )}
+                      </td>
+                      <td style={{ padding: '10px', fontWeight: 'bold' }}>
+                        ₱{Number(o.total_amount).toLocaleString()}
+                      </td>
+                      <td style={{ padding: '10px' }}>
+                        <span className={`status-pill status-${o.payment_status}`}>
+                          {o.payment_status}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px' }}>
+                        <span className={`status-pill status-${o.work_status}`}>
+                          {o.work_status.replace('_', ' ')}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
